@@ -50,6 +50,9 @@ async function renderLibrary() {
 // now-playing bar: given to onChange(), so it runs whenever the song or play/pause changes
 function drawNowPlaying({ song, coverUrl, playing }) {
   playingId = song?.id ?? null;
+  // nothing loaded: no bar at all
+  $("np").hidden = !song;
+  document.body.classList.toggle("has-np", !!song);
   $("np-title").textContent = song ? song.title : "Nothing playing";
   $("np-artist").textContent = song?.artist ?? "";
   if (coverUrl) $("np-cover").src = coverUrl;
@@ -101,8 +104,7 @@ function showError(err) {
 }
 
 async function start() {
-  const storage = await requestPersistence();
-  $("warning").style.display = storage.persisted ? "none" : "block";
+  await requestPersistence();
 
   setupPlayer();
   await renderLibrary();
