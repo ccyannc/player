@@ -22,6 +22,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute">
   <defs>
+    <g id="sort-lines"><path d="M6 4v15M3 16l3 3 3-3M11 6h10M11 10.5h7.5M11 15h5M11 19.5h2.5"/></g>
     <g id="logs"><path d="M4 7h16M4 12h16M4 17h16"/></g>
     <g id="search"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g>
     <g id="sort"><path d="M8 4v16M4.5 7.5L8 4l3.5 3.5M16 20V4M12.5 16.5L16 20l3.5-3.5"/></g>
@@ -32,6 +33,21 @@
     <g id="folder-down"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9.5 13.5L12 16l2.5-2.5"/></g>
   </defs>
 </svg>
+
+<h2>New: no logs icon (hold "Library" for logs), arrow-and-lines sort</h2>
+<div class="bar"><h1 id="lib" style="-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">Library</h1><div class="icons">
+  <svg class="txt" viewBox="0 0 24 24"><use href="#search"/></svg>
+  <svg class="txt" viewBox="0 0 24 24"><use href="#sort-lines"/></svg>
+  <svg class="acc" viewBox="0 0 24 24"><use href="#tray"/></svg>
+</div></div>
+<p style="margin:8px 16px;color:#8e8e96">Try it: hold "Library" for half a second. <span id="held"></span></p>
+<script>
+  // demo of the long-press: opens logs in the real app
+  const lib = document.getElementById("lib"); let timer;
+  const cancel = () => clearTimeout(timer);
+  lib.addEventListener("pointerdown", () => { timer = setTimeout(() => { document.getElementById("held").textContent = "→ Logs would open now."; }, 500); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lib.addEventListener(ev, cancel);
+</script>
 
 <h2>Option 1: tray import, arrows sort</h2>
 <div class="bar"><h1>Library</h1><div class="icons">
@@ -67,6 +83,7 @@
 
 <h2>Sort icons</h2>
 <div class="grid">
+  <div class="opt"><svg viewBox="0 0 24 24"><use href="#sort-lines"/></svg>arrow + lines</div>
   <div class="opt"><svg viewBox="0 0 24 24"><use href="#sort"/></svg>arrows</div>
   <div class="opt"><svg viewBox="0 0 24 24"><use href="#sort-az"/></svg>A–Z</div>
 </div>
