@@ -157,8 +157,7 @@ async function onImport(files) {
 async function start() {
   logEntries = await getState("log", []);
   setupLogs();
-  const storage = await requestPersistence();
-  if (!storage.persisted) log("storage is not permanent here (Safari tab?); use the Home Screen app", "error");
+  await requestPersistence();
 
   setupPlayer();
   await renderLibrary();
