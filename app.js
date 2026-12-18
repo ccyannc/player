@@ -197,25 +197,35 @@ async function setupSort() {
   document.addEventListener("click", () => toggleSortMenu(false));
 }
 
-// same row again flips the direction; another row starts in its default direction
+// same row again flips the direction; another row starts in its default direction.
+// the menu stays open, redrawn, so the change is visible
 function choose(by) {
   currentSort = { by, reversed: by === currentSort.by ? !currentSort.reversed : false };
   setState("sort", currentSort).catch(showError);
-  toggleSortMenu(false);
+  toggleSortMenu(true);
   renderLibrary().catch(showError);
 }
 
-// drawn fresh on every open, so the ✓ and direction are always current
+const FLIP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 20V5M4.5 8.5L8 5l3.5 3.5M16 4v15M12.5 15.5L16 19l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// every row shows its direction (the default one when not chosen);
+// the chosen row is highlighted with a flip icon: tapping it again reverses
 function toggleSortMenu(open = $("sort-menu").hidden) {
   const menu = $("sort-menu");
   menu.hidden = !open;
   if (!open) return;
   menu.textContent = "";
   for (const [by, s] of Object.entries(SORTS)) {
-    const row = document.createElement("button");
     const on = by === currentSort.by;
+    const row = document.createElement("button");
     row.className = on ? "on" : "";
-    row.textContent = on ? `✓ ${s.label} · ${s.dirs[currentSort.reversed ? 1 : 0]}` : s.label;
+    const label = document.createElement("span");
+    label.textContent = s.label;
+    const dir = document.createElement("span");
+    dir.className = "dir";
+    dir.textContent = s.dirs[on && currentSort.reversed ? 1 : 0];
+    if (on) dir.insertAdjacentHTML("beforeend", FLIP_ICON);
+    row.append(label, dir);
     row.onclick = e => { e.stopPropagation(); choose(by); };
     menu.append(row);
   }

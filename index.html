@@ -22,12 +22,14 @@
   .btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 4px; }
   .actions { display: flex; align-items: center; gap: 10px; }
   #search-btn, #sort-btn { color: var(--text); }
-  #sort-menu { position: absolute; top: calc(100% - 6px); right: 16px; z-index: 5; min-width: 220px; padding: 6px 0;
+  #sort-menu { position: absolute; top: calc(100% - 6px); right: 16px; z-index: 5; min-width: 250px; padding: 6px 0;
                background: #1c1c20; border: 1px solid #2a2a30; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
   #sort-menu[hidden] { display: none; }
-  #sort-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--text);
-                      font: 16px -apple-system, system-ui, sans-serif; padding: 11px 16px; }
-  #sort-menu button.on { color: var(--accent); font-weight: 600; }
+  #sort-menu button { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; border: 0;
+                      background: none; color: var(--text); font: 16px -apple-system, system-ui, sans-serif; padding: 11px 16px; }
+  #sort-menu .dir { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 14px; }
+  #sort-menu .dir svg { display: block; }
+  #sort-menu button.on, #sort-menu button.on .dir { color: var(--accent); font-weight: 600; }
   .btn.icon { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; }
   /* hold the title for logs: no text selection or ios callout menu */
   #title { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -118,6 +120,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
