@@ -58,6 +58,24 @@ function finished(tx) {
   });
 }
 
+// run fn inside one write transaction. fn gets (tx, fail); calling fail("reason")
+// cancels everything fn did, and the reason becomes the error
+async function change(stores, fn) {
+  const db = await getDb();
+  const tx = db.transaction(stores, "readwrite");
+  let problem = null;
+  const fail = reason => {
+    problem = reason;
+    tx.abort();
+  };
+  fn(tx, fail);
+  try {
+    await finished(tx);
+  } catch (err) {
+    throw problem ? new Error(problem) : err;
+  }
+}
+
 // add or replace a song: details and audio in one transaction, so a song is never half-saved
 // song: { id, title, artist, duration, cover: Blob }, audioFile: the .m4a (File or Blob)
 export async function saveSong(song, audioFile) {
@@ -107,30 +125,20 @@ export async function getAudio(id) {
 // remove a song everywhere: details, audio, and every playlist that has it.
 // fails if the song isn't in the library
 export async function deleteSong(id) {
-  const db = await getDb();
-  const tx = db.transaction(["songs", "audio", "playlists"], "readwrite");
-  const songs = tx.objectStore("songs");
-  let missing = false;
-  songs.get(id).onsuccess = e => {
-    if (!e.target.result) {
-      missing = true;
-      tx.abort();  // nothing gets written
-      return;
-    }
-    songs.delete(id);
-    tx.objectStore("audio").delete(id);
-    const playlists = tx.objectStore("playlists");
-    playlists.getAll().onsuccess = e2 => {
-      for (const p of e2.target.result) {
-        if (p.songIds.includes(id)) playlists.put({ ...p, songIds: p.songIds.filter(s => s !== id) });
-      }
+  await change(["songs", "audio", "playlists"], (tx, fail) => {
+    const songs = tx.objectStore("songs");
+    songs.get(id).onsuccess = e => {
+      if (!e.target.result) return fail(`could not delete ${id}: song not in library`);
+      songs.delete(id);
+      tx.objectStore("audio").delete(id);
+      const playlists = tx.objectStore("playlists");
+      playlists.getAll().onsuccess = e2 => {
+        for (const p of e2.target.result) {
+          if (p.songIds.includes(id)) playlists.put({ ...p, songIds: p.songIds.filter(s => s !== id) });
+        }
+      };
     };
-  };
-  try {
-    await finished(tx);
-  } catch (err) {
-    throw missing ? new Error(`could not delete ${id}: song not in library`) : err;
-  }
+  });
 }
 
 // new empty playlist; returns its id.
@@ -138,24 +146,16 @@ export async function deleteSong(id) {
 export async function createPlaylist(name) {
   name = name.trim();
   if (!name) throw new Error("playlist name is empty");
-  const db = await getDb();
-  const tx = db.transaction("playlists", "readwrite");
-  const store = tx.objectStore("playlists");
   const id = crypto.randomUUID();
-  let duplicate = false;
-  store.getAll().onsuccess = e => {
-    if (e.target.result.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-      duplicate = true;
-      tx.abort();
-      return;
-    }
-    store.put({ id, name, songIds: [], createdAt: Date.now() });
-  };
-  try {
-    await finished(tx);
-  } catch (err) {
-    throw duplicate ? new Error(`a playlist named "${name}" already exists`) : err;
-  }
+  await change("playlists", (tx, fail) => {
+    const store = tx.objectStore("playlists");
+    store.getAll().onsuccess = e => {
+      if (e.target.result.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        return fail(`a playlist named "${name}" already exists`);
+      }
+      store.put({ id, name, songIds: [], createdAt: Date.now() });
+    };
+  });
   return id;
 }
 
@@ -176,27 +176,16 @@ export async function getAllPlaylists() {
 export async function renamePlaylist(id, name) {
   name = name.trim();
   if (!name) throw new Error("playlist name is empty");
-  const db = await getDb();
-  const tx = db.transaction("playlists", "readwrite");
-  const store = tx.objectStore("playlists");
-  let problem = null;
-  store.getAll().onsuccess = e => {
-    const all = e.target.result;
-    const playlist = all.find(p => p.id === id);
-    if (!playlist) {
-      problem = "could not rename: playlist not found";
-    } else if (all.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
-      problem = `a playlist named "${name}" already exists`;
-    }
-    if (problem) {
-      tx.abort();
-      return;
-    }
-    store.put({ ...playlist, name });
-  };
-  try {
-    await finished(tx);
-  } catch (err) {
-    throw problem ? new Error(problem) : err;
-  }
+  await change("playlists", (tx, fail) => {
+    const store = tx.objectStore("playlists");
+    store.getAll().onsuccess = e => {
+      const all = e.target.result;
+      const playlist = all.find(p => p.id === id);
+      if (!playlist) return fail("could not rename: playlist not found");
+      if (all.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+        return fail(`a playlist named "${name}" already exists`);
+      }
+      store.put({ ...playlist, name });
+    };
+  });
 }

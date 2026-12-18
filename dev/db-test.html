@@ -147,6 +147,41 @@ await check("failed delete changed nothing", async () => {
   return [s?.title === "Song B" && (await db.getAudio(songB.id)) !== undefined, s ? "song B still there" : "song B gone!"];
 });
 
+// playlists
+let drive;
+await check("createPlaylist() then getPlaylist()", async () => {
+  drive = await db.createPlaylist("  Drive  ");
+  const p = await db.getPlaylist(drive);
+  return [p.name === "Drive" && p.songIds.length === 0 && typeof p.createdAt === "number", JSON.stringify(p)];
+});
+await expectError("createPlaylist() with a taken name fails (any case)", () => db.createPlaylist("drive"), "already exists");
+await expectError("createPlaylist() with an empty name fails", () => db.createPlaylist("   "), "name is empty");
+
+await check("getAllPlaylists() sorts a–z ignoring case", async () => {
+  await db.createPlaylist("chill");
+  await db.createPlaylist("Été");
+  await db.createPlaylist("Zebra");
+  const names = (await db.getAllPlaylists()).map(p => p.name);
+  // includes "test"/"other" written directly by the deleteSong check
+  return [names.join() === "chill,Drive,Été,other,test,Zebra", names.join(", ")];
+});
+
+await check("getPlaylist() on a missing id returns undefined", async () => (await db.getPlaylist("nope")) === undefined);
+
+await check("renamePlaylist() changes only the name", async () => {
+  const before = await db.getPlaylist(drive);
+  await db.renamePlaylist(drive, "Road trip");
+  const after = await db.getPlaylist(drive);
+  return [after.name === "Road trip" && after.createdAt === before.createdAt && after.id === before.id, after.name];
+});
+await check("renamePlaylist() to the same name in different case works", async () => {
+  await db.renamePlaylist(drive, "ROAD TRIP");
+  return [(await db.getPlaylist(drive)).name === "ROAD TRIP", (await db.getPlaylist(drive)).name];
+});
+await expectError("renamePlaylist() to another playlist's name fails", () => db.renamePlaylist(drive, "CHILL"), "already exists");
+await check("failed rename changed nothing", async () => [(await db.getPlaylist(drive)).name === "ROAD TRIP", (await db.getPlaylist(drive)).name]);
+await expectError("renamePlaylist() on a missing id fails", () => db.renamePlaylist("nope", "x"), "playlist not found");
+
 const summary = document.createElement("h3");
 summary.className = failed ? "fail" : "pass";
 summary.textContent = `${passed} passed, ${failed} failed`;
