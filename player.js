@@ -129,3 +129,25 @@ export async function restorePlace() {
   // the position can only be set once the file's length is known
   audio.addEventListener("loadedmetadata", () => seekTo(place.position), { once: true });
 }
+
+// the screen signs up here to hear about changes: new song, playing / paused
+const listeners = new Set();
+export function onChange(fn) {
+  listeners.add(fn);
+  fn(snapshot());   // tell it the current state straight away
+}
+
+// what the screen needs to draw the now-playing bar
+function snapshot() {
+  return { song: current, coverUrl, playing: !!audio && !audio.paused };
+}
+
+function notify() {
+  const state = snapshot();
+  for (const fn of listeners) fn(state);
+}
+
+// for the progress bar: where we are and how long the song is (seconds)
+export function getPosition() {
+  return { position: seekTarget ?? audio?.currentTime ?? 0, duration: current ? audio.duration || current.duration : 0 };
+}
