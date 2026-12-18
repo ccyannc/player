@@ -182,6 +182,55 @@ await expectError("renamePlaylist() to another playlist's name fails", () => db.
 await check("failed rename changed nothing", async () => [(await db.getPlaylist(drive)).name === "ROAD TRIP", (await db.getPlaylist(drive)).name]);
 await expectError("renamePlaylist() on a missing id fails", () => db.renamePlaylist("nope", "x"), "playlist not found");
 
+// adding / removing songs (song B is the only song left in the library here)
+await check("addToPlaylist() appends the song", async () => {
+  await db.saveSong(songA, audioA);  // put A back so there are two songs
+  await db.addToPlaylist(drive, songB.id);
+  await db.addToPlaylist(drive, songA.id);
+  const ids = (await db.getPlaylist(drive)).songIds;
+  return [ids.join() === [songB.id, songA.id].join(), ids.join(", ")];
+});
+await expectError("addToPlaylist() a song already in it fails", () => db.addToPlaylist(drive, songA.id), "already has this song");
+await expectError("addToPlaylist() a song not in the library fails", () => db.addToPlaylist(drive, "missing0000"), "song not in library");
+await expectError("addToPlaylist() to a missing playlist fails", () => db.addToPlaylist("nope", songA.id), "playlist not found");
+await check("failed adds changed nothing", async () => {
+  const ids = (await db.getPlaylist(drive)).songIds;
+  return [ids.join() === [songB.id, songA.id].join(), ids.join(", ")];
+});
+
+await check("removeFromPlaylist() removes only that song", async () => {
+  await db.removeFromPlaylist(drive, songB.id);
+  const ids = (await db.getPlaylist(drive)).songIds;
+  return [ids.join() === songA.id && (await db.getSong(songB.id)) !== undefined, `playlist: [${ids}], song B still in library`];
+});
+await expectError("removeFromPlaylist() a song not in it fails", () => db.removeFromPlaylist(drive, songB.id), "doesn't have this song");
+await expectError("removeFromPlaylist() from a missing playlist fails", () => db.removeFromPlaylist("nope", songA.id), "playlist not found");
+
+await check("deletePlaylist() removes it, songs stay", async () => {
+  await db.deletePlaylist(drive);
+  return [(await db.getPlaylist(drive)) === undefined && (await db.getSong(songA.id)) !== undefined, "playlist gone, song A still in library"];
+});
+await expectError("deletePlaylist() on a missing id fails", () => db.deletePlaylist(drive), "playlist not found");
+
+// state
+await check("getState() returns the fallback when nothing is saved", async () => {
+  const q = await db.getState("queue", []);
+  return [Array.isArray(q) && q.length === 0 && (await db.getState("nothing")) === undefined, JSON.stringify(q)];
+});
+await check("setState() then getState() returns the same value", async () => {
+  const queue = [{ entryId: "q1", songId: songA.id }, { entryId: "q2", songId: songA.id }];
+  await db.setState("queue", queue);
+  await db.setState("nowPlaying", { songId: songA.id, position: 83.4 });
+  const q = await db.getState("queue", []), np = await db.getState("nowPlaying");
+  return [JSON.stringify(q) === JSON.stringify(queue) && np.position === 83.4, `${JSON.stringify(q)} | ${JSON.stringify(np)}`];
+});
+await check("setState() replaces the old value", async () => {
+  await db.setState("nowPlaying", { songId: songB.id, position: 0 });
+  const np = await db.getState("nowPlaying");
+  return [np.songId === songB.id && np.position === 0, JSON.stringify(np)];
+});
+await expectError("setState() with a function fails", () => db.setState("bad", { fn: () => 1 }), "");
+
 const summary = document.createElement("h3");
 summary.className = failed ? "fail" : "pass";
 summary.textContent = `${passed} passed, ${failed} failed`;
