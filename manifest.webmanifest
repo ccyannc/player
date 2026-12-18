@@ -1,0 +1,13 @@
+{
+  "name": "Player",
+  "short_name": "Player",
+  "start_url": "/player/",
+  "scope": "/player/",
+  "display": "standalone",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "icons": [
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
