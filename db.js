@@ -31,3 +31,14 @@ export function openDb() {
     req.onblocked = () => reject(new Error("database is busy in another window"));
   });
 }
+
+// ask ios to never clear the library to free space.
+// granted automatically in a home screen app; a safari tab gets false.
+// returns what happened so the page can show it (e.g. a warning in a plain tab)
+export async function requestPersistence() {
+  if (!navigator.storage?.persist) return { supported: false, persisted: false };
+  // only ask if not already granted
+  const persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+  const { usage, quota } = await navigator.storage.estimate();
+  return { supported: true, persisted, usage, quota };
+}
