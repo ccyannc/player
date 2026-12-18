@@ -2,8 +2,8 @@
 import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import {
-  getPosition, next, onChange, play, previous, restorePlace, seekBy, seekTo, setupPlayer, toggle, traceAudio,
-} from "./player.js?v=10";
+  getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
+} from "./player.js?v=11";
 
 const $ = id => document.getElementById(id);
 const fmt = s => {
@@ -163,9 +163,7 @@ async function start() {
   await requestPersistence();
 
   setupPlayer();
-  traceAudio(text => log(`trace ${text}`));   // temporary
   await renderLibrary();
-  await restorePlace().catch(showError);
   onChange(drawNowPlaying);
 
   $("prev").onclick = () => previous().catch(showError);
