@@ -26,3 +26,13 @@ export async function play(id, ids = list.length ? list : [id]) {
   notify();                 // tells the screen; part of onChange()
   await audio.play();
 }
+
+// title, artist and cover on the lock screen and carplay
+function showOnLockScreen(song) {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: song.title,
+    artist: song.artist,
+    artwork: [{ src: coverUrl, sizes: "512x512", type: song.cover.type || "image/jpeg" }],
+  });
+}
