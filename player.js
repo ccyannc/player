@@ -8,9 +8,8 @@ let list = [];            // song ids being played through, in order
 let audioUrl = null;      // short-lived addresses for the loaded file and cover
 let coverUrl = null;
 
-// load a song from the library and start it.
-// ids: what plays after it (library order, a playlist); keeps the current list if left out
-export async function play(id, ids = list.length ? list : [id]) {
+// load a song and show it (screen + lock screen) without starting it
+async function load(id, ids) {
   const [song, file] = await Promise.all([getSong(id), getAudio(id)]);
   if (!song || !file) throw new Error(`can't play ${id}: not in library`);
   list = ids;
@@ -18,12 +17,18 @@ export async function play(id, ids = list.length ? list : [id]) {
   audioUrl = URL.createObjectURL(file);
   coverUrl = URL.createObjectURL(song.cover);
   current = song;
-  showOnLockScreen(song);   // function 2
+  showOnLockScreen(song);
   audio.src = audioUrl;
   // free the previous song's file and cover only now that nothing points at them
   if (oldAudioUrl) URL.revokeObjectURL(oldAudioUrl);
   if (oldCoverUrl) URL.revokeObjectURL(oldCoverUrl);
-  notify();                 // tells the screen; part of onChange()
+  notify();
+}
+
+// load a song from the library and start it.
+// ids: what plays after it (library order, a playlist); keeps the current list if left out
+export async function play(id, ids = list.length ? list : [id]) {
+  await load(id, ids);
   await audio.play();
 }
 
@@ -107,4 +112,20 @@ export async function previous() {
     if (await getSong(list[i])) return play(list[i]);
   }
   seekTo(0);
+}
+
+// remember song, position and list, so reopening the app picks up where you were
+async function savePlace() {
+  if (!current) return;
+  await setState("nowPlaying", { songId: current.id, position: audio.currentTime, list });
+}
+
+// on startup: load the remembered song at its position, paused.
+// does nothing on first launch, or if that song has since been deleted
+export async function restorePlace() {
+  const place = await getState("nowPlaying");
+  if (!place || !(await getSong(place.songId))) return;
+  await load(place.songId, place.list);
+  // the position can only be set once the file's length is known
+  audio.addEventListener("loadedmetadata", () => seekTo(place.position), { once: true });
 }
