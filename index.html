@@ -14,7 +14,7 @@
   :root { --bg: #121214; --panel: #1c1c20; --text: #f2f2f4; --dim: #8e8e96; --accent: #e84c5e; --teal: #5cbec4; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px -apple-system, system-ui, sans-serif; }
-  html { background: #ff00ff; }  /* temporary test */
+  /* page at least screen height: without this a gap showed under the now-playing panel */
   body { min-height: 100vh; }
   header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
            padding: calc(env(safe-area-inset-top) + 20px) 16px 12px; background: var(--bg); }
@@ -74,7 +74,7 @@
   <h1>Library</h1>
   <div class="actions">
     <button class="btn" id="logs-btn">Logs</button>
-    <label class="btn" for="pick" id="import-label"><span id="import-icon">Add songs</span><span id="import-progress"></span></label>
+    <label class="btn" for="pick" id="import-label"><span id="import-icon">Import</span><span id="import-progress"></span></label>
   </div>
   <input type="file" id="pick" multiple accept=".m4a,audio/mp4,audio/x-m4a">
 </header>
@@ -90,7 +90,7 @@
   <div id="log-list"></div>
 </div>
 <ul id="songs"></ul>
-<div id="empty" hidden>No songs yet. Tap + to import.</div>
+<div id="empty" hidden>No songs yet. Tap Import.</div>
 
 <div id="np" hidden>
   <div class="row">
@@ -108,6 +108,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
