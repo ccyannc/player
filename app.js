@@ -157,10 +157,27 @@ async function onImport(files) {
   await renderLibrary();
 }
 
+// ios sometimes launches a home screen app with its page placed below the status bar
+// while still reserving room for it, leaving a gap; a tiny scroll makes it recalculate, as a swipe does
+function fixLaunchLayout() {
+  if (!navigator.standalone || innerHeight >= screen.height) return;
+  // a short library can't scroll, so make the page 1px taller for the nudge
+  const root = document.documentElement;
+  root.style.minHeight = `${innerHeight + 1}px`;
+  scrollTo(0, 1);
+  requestAnimationFrame(() => {
+    scrollTo(0, 0);
+    root.style.minHeight = "";
+  });
+}
+
 async function start() {
   logEntries = await getState("log", []);
   setupLogs();
   await requestPersistence();
+
+  fixLaunchLayout();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fixLaunchLayout(); });
 
   setupPlayer();
   await renderLibrary();
