@@ -14,12 +14,30 @@ const fmt = s => {
 const PLAY_ICON = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M7 5h3.2a.8.8 0 0 1 .8.8v12.4a.8.8 0 0 1-.8.8H7a.8.8 0 0 1-.8-.8V5.8A.8.8 0 0 1 7 5zm6.8 0H17a.8.8 0 0 1 .8.8v12.4a.8.8 0 0 1-.8.8h-3.2a.8.8 0 0 1-.8-.8V5.8a.8.8 0 0 1 .8-.8z" fill="currentColor"/></svg>';
 
+// sort choices: a main comparison (flipped when reversed) and a tie-break that never flips
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+const byText = key => (a, b) => collator.compare(a[key], b[key]);
+const SORTS = {
+  artist: { label: "Artist",         dirs: ["A–Z", "Z–A"],          main: byText("artist"), tie: byText("title") },
+  title:  { label: "Title",          dirs: ["A–Z", "Z–A"],          main: byText("title"),  tie: byText("artist") },
+  length: { label: "Length",         dirs: ["Shortest", "Longest"], main: (a, b) => a.duration - b.duration, tie: byText("title") },
+  added:  { label: "Recently added", dirs: ["Newest", "Oldest"],    main: (a, b) => b.addedAt - a.addedAt,   tie: byText("title") },
+};
+const DEFAULT_SORT = { by: "artist", reversed: false };
+let currentSort = DEFAULT_SORT;
+
+// a sorted copy; the original list is left alone
+function sortSongs(songs, { by, reversed }) {
+  const { main, tie } = SORTS[by];
+  return [...songs].sort((a, b) => (reversed ? -main(a, b) : main(a, b)) || tie(a, b));
+}
+
 let listCoverUrls = [];   // cover addresses for the song list, released on redraw
 let playingId = null;
 
-// the song list, newest first. tapping a song plays it, then continues down the list
+// the song list in the chosen sort. tapping a song plays it, then continues down the list
 async function renderLibrary() {
-  const songs = await getAllSongs();
+  const songs = sortSongs(await getAllSongs(), currentSort);
   listCoverUrls.forEach(URL.revokeObjectURL);
   listCoverUrls = [];
   const ul = $("songs");
@@ -171,6 +189,38 @@ async function onImport(files) {
   await renderLibrary();
 }
 
+// sort icon: loads the saved choice; menu opens under the icon, tap outside closes it
+async function setupSort() {
+  const saved = await getState("sort", DEFAULT_SORT);
+  currentSort = SORTS[saved?.by] ? saved : DEFAULT_SORT;   // ignore a saved choice that no longer exists
+  $("sort-btn").onclick = e => { e.stopPropagation(); toggleSortMenu(); };
+  document.addEventListener("click", () => toggleSortMenu(false));
+}
+
+// same row again flips the direction; another row starts in its default direction
+function choose(by) {
+  currentSort = { by, reversed: by === currentSort.by ? !currentSort.reversed : false };
+  setState("sort", currentSort).catch(showError);
+  toggleSortMenu(false);
+  renderLibrary().catch(showError);
+}
+
+// drawn fresh on every open, so the ✓ and direction are always current
+function toggleSortMenu(open = $("sort-menu").hidden) {
+  const menu = $("sort-menu");
+  menu.hidden = !open;
+  if (!open) return;
+  menu.textContent = "";
+  for (const [by, s] of Object.entries(SORTS)) {
+    const row = document.createElement("button");
+    const on = by === currentSort.by;
+    row.className = on ? "on" : "";
+    row.textContent = on ? `✓ ${s.label} · ${s.dirs[currentSort.reversed ? 1 : 0]}` : s.label;
+    row.onclick = e => { e.stopPropagation(); choose(by); };
+    menu.append(row);
+  }
+}
+
 // log each song start (info: no dot), including the same song twice in a row
 let loggedLoads = 0;
 function logSongChange({ song, loads }) {
@@ -185,6 +235,7 @@ async function start() {
   await requestPersistence();
 
   setupPlayer();
+  await setupSort();
   await renderLibrary();
   onChange(drawNowPlaying);
   onChange(logSongChange);
