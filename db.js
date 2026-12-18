@@ -171,3 +171,32 @@ export async function getAllPlaylists() {
   const playlists = await result(db.transaction("playlists").objectStore("playlists").getAll());
   return playlists.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
+
+// rename a playlist. fails if it doesn't exist or another playlist already has that name
+export async function renamePlaylist(id, name) {
+  name = name.trim();
+  if (!name) throw new Error("playlist name is empty");
+  const db = await getDb();
+  const tx = db.transaction("playlists", "readwrite");
+  const store = tx.objectStore("playlists");
+  let problem = null;
+  store.getAll().onsuccess = e => {
+    const all = e.target.result;
+    const playlist = all.find(p => p.id === id);
+    if (!playlist) {
+      problem = "could not rename: playlist not found";
+    } else if (all.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+      problem = `a playlist named "${name}" already exists`;
+    }
+    if (problem) {
+      tx.abort();
+      return;
+    }
+    store.put({ ...playlist, name });
+  };
+  try {
+    await finished(tx);
+  } catch (err) {
+    throw problem ? new Error(problem) : err;
+  }
+}
