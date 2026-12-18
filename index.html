@@ -22,6 +22,9 @@
   .btn.icon { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; }
   #logs-btn { color: var(--dim); position: relative; }
   #import-label { color: var(--teal); }
+  /* icons as plain blocks so text spacing can't nudge them off centre */
+  .btn.icon svg { display: block; }
+  #import-icon { display: flex; }
   #import-progress { font-size: 15px; font-variant-numeric: tabular-nums; }
   #import-progress:empty { display: none; }
   #import-label.busy #import-icon { display: none; }
