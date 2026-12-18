@@ -147,8 +147,7 @@ async function onImport(files) {
     const report = await importFiles(files, ({ done, total }) => {
       progress.textContent = `${done} / ${total}`;
     });
-    await log(`import: ${report.saved.length} saved, ${report.failed.length} failed` +
-      (report.saved.length ? `\n${report.saved.join("\n")}` : ""));
+    await log(`import: ${report.saved.length} successful, ${report.failed.length} failed`);
     for (const f of report.failed) await log(`import failed: ${f.name}: ${f.reason}`, "error");
   } finally {
     progress.textContent = "";
