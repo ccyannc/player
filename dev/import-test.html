@@ -58,10 +58,49 @@ for (const [name, want] of Object.entries(expected)) {
   report(!problems.length, `${name}: ${want.why}`, problems.length ? problems.join("; ") : JSON.stringify(shown));
 }
 
+// checkPlays: does the browser's audio player accept each file, and how long does it take
+import("../import.js").then(async ({ checkPlays }) => {
+  const heading = document.createElement("h4");
+  heading.textContent = "checkPlays";
+  out.append(heading);
+  let total = 0, count = 0;
+  for (const [name, want] of Object.entries(expected)) {
+    const blob = await (await fetch(`fixtures/${name}`, { cache: "no-store" })).blob();
+    const file = new File([blob], name, { type: "audio/x-m4a" });
+    const t0 = performance.now();
+    let result, ok;
+    try {
+      const secs = await checkPlays(file);
+      result = `plays, ${secs.toFixed(3)} s long`;
+      ok = want.plays === true ? Math.abs(secs - 2) < 0.2 : want.plays === null ? null : false;
+    } catch (err) {
+      result = `rejected: ${err.message}`;
+      ok = want.plays === false ? true : want.plays === null ? null : false;
+    }
+    const ms = performance.now() - t0;
+    total += ms; count++;
+    const detail = `${result} (${ms.toFixed(0)} ms)`;
+    if (ok === null) {
+      const line = document.createElement("div");
+      line.innerHTML = `<span>ℹ️ ${name}: ${want.why}</span> <span class="detail">${detail}</span>`;
+      out.append(line);
+    } else {
+      report(ok, `${name}: ${want.plays ? "plays" : "rejected"}`, detail);
+    }
+  }
+  const avg = document.createElement("div");
+  avg.className = "detail";
+  avg.textContent = `average check time: ${(total / count).toFixed(0)} ms per file`;
+  out.append(avg);
+  finish();
+});
+
+function finish() {
 const summary = document.createElement("h3");
 summary.className = failed ? "fail" : "pass";
 summary.textContent = `${passed} passed, ${failed} failed`;
 out.append(summary);
 document.title = `${failed ? "❌" : "✅"} import.js tests`;
+}
 </script>
 </body>

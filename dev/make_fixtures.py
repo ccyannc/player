@@ -95,9 +95,10 @@ def main():
     jpg, png = image("JPEG", (200, 40, 60)), image("PNG", (40, 90, 200))
     expected = {}
 
-    def add(name, why, title=None, artist=None, cover=None, cover_type=None, id=None):
+    # plays: true = checkPlays must pass (~2 s), false = must fail, null = just report what happens
+    def add(name, why, title=None, artist=None, cover=None, cover_type=None, id=None, plays=True):
         expected[name] = {"why": why, "title": title, "artist": artist, "id": id,
-                          "cover_sha256": sha(cover), "cover_type": cover_type}
+                          "cover_sha256": sha(cover), "cover_type": cover_type, "plays": plays}
 
     # 1. exactly what the downloader writes
     p = OUT / "downloader.m4a"
@@ -155,15 +156,23 @@ def main():
     tone(p, faststart=False)
     tag(p, **{"©nam": ["Big"], "©ART": ["A"], "©cmt": [ID]})
     make_size64_mdat(p)
-    add(p.name, "audio box with a 64-bit size header", "Big", "A", id=ID)
+    # rewriting the header shifts the audio 8 bytes, so the index points slightly off
+    add(p.name, "audio box with a 64-bit size header", "Big", "A", id=ID, plays=None)
 
     p = OUT / "not-mp4.m4a"
     p.write_text("this is not an mp4 file at all, just text with an .m4a name\n" * 20)
-    add(p.name, "not an mp4: all null, no crash")
+    add(p.name, "not an mp4: all null, no crash", plays=False)
 
     p = OUT / "truncated.m4a"
     p.write_bytes((OUT / "downloader.m4a").read_bytes()[:300])
-    add(p.name, "cut off inside the index: no crash")
+    add(p.name, "cut off inside the index: no crash", plays=False)
+
+    p = OUT / "zeroed-audio.m4a"
+    buf = bytearray((OUT / "downloader.m4a").read_bytes())
+    _, d, dsize = find(buf, 0, len(buf), b"mdat")
+    buf[d + 8:d + dsize] = bytes(dsize - 8)
+    p.write_bytes(buf)
+    add(p.name, "perfect tags and index, audio replaced with zeros", "Test Title", "Test Artist", jpg, "image/jpeg", ID, plays=None)
 
     (OUT / "expected.json").write_text(json.dumps(expected, indent=1, ensure_ascii=False))
     print(f"wrote {len(expected)} fixtures to {OUT}")
