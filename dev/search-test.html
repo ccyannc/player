@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>search tests</title>
+<style>
+  body { font: 14px ui-monospace, Menlo, monospace; margin: 20px; background: #111; color: #ddd; }
+  .pass { color: #7d7; } .fail { color: #f77; } .detail { color: #888; white-space: pre-wrap; }
+  #summary { font-size: 18px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<h3>search tests</h3>
+<div id="summary">running…</div>
+<div id="out"></div>
+<script type="module">
+import { matches, normalize, searchWords } from "../search.js";
+
+const out = document.getElementById("out");
+let passed = 0, failed = 0;
+function report(ok, name, detail = "") {
+  ok ? passed++ : failed++;
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="${ok ? "pass" : "fail"}">${ok ? "✅" : "❌"} ${name}</span> <span class="detail">${detail}</span>`;
+  out.append(line);
+}
+const same = (got, want) => JSON.stringify(got) === JSON.stringify(want);
+const check = (name, got, want) => report(same(got, want), name, same(got, want) ? "" : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+
+// normalize
+check("normalize: lowercases", normalize("HEART BEAT"), "heart beat");
+check("normalize: strips accents", normalize("Évidence Beyoncé"), "evidence beyonce");
+check("normalize: leaves japanese readable", normalize("夜に駆ける"), "夜に駆ける");
+check("normalize: missing text is empty", normalize(undefined), "");
+
+// searchWords
+check("searchWords: splits on spaces, ignores extras", searchWords("  YOASOBI   heart "), ["yoasobi", "heart"]);
+check("searchWords: empty query has no words", searchWords("   "), []);
+
+// matches, against rows normalized the way renderLibrary does it
+const row = (title, artist) => normalize(`${title} ${artist}`);
+const heartbeat = row("HEART BEAT", "YOASOBI, Ayase");
+const yuusha = row("Yuusha", "YOASOBI");
+const kakeru = row("夜に駆ける", "YOASOBI");
+const q = text => searchWords(text);
+check("matches: title word", matches(heartbeat, q("heart")), true);
+check("matches: artist word, any case", matches(yuusha, q("yoasobi")), true);
+check("matches: part of a word", matches(yuusha, q("yuu")), true);
+check("matches: every word must match", matches(yuusha, q("yoasobi heart")), false);
+check("matches: words from title and artist together", matches(heartbeat, q("yoasobi heart")), true);
+check("matches: second artist", matches(heartbeat, q("ayase")), true);
+check("matches: unrelated text", matches(heartbeat, q("abc")), false);
+check("matches: empty search shows everything", matches(heartbeat, q("")), true);
+check("matches: accent typed, none in title", matches(row("Evidence", "X"), q("évidence")), true);
+check("matches: japanese", matches(kakeru, q("駆ける")), true);
+
+// with the app's real styles: hidden rows must actually disappear (this caught the first bug)
+const html = await (await fetch("../index.html", { cache: "no-store" })).text();
+const doc = new DOMParser().parseFromString(html, "text/html");
+const style = document.createElement("style");
+style.textContent = doc.querySelector("style").textContent;
+const frame = document.createElement("div");
+frame.style.cssText = "position:absolute;left:-9999px";   // off screen, still laid out
+const ul = document.createElement("ul");
+ul.id = "songs";
+for (const [t, a] of [["HEART BEAT", "YOASOBI, Ayase"], ["Yuusha", "YOASOBI"], ["Probably", "YOASOBI"]]) {
+  const li = document.createElement("li");
+  li.dataset.text = row(t, a);
+  li.textContent = t;
+  ul.append(li);
+}
+frame.append(ul);
+document.body.append(frame);
+// scope the app's styles to the test rows only, so they don't restyle this page
+style.textContent = style.textContent.replace(/(^|})\s*(html, body|body|html)\s*{[^}]*}/g, "$1");
+document.head.append(style);
+
+const words = q("heart");
+for (const li of ul.children) li.hidden = !matches(li.dataset.text, words);
+const visible = [...ul.children].filter(li => getComputedStyle(li).display !== "none").map(li => li.textContent);
+check("app styles: only matching rows are visible", visible, ["HEART BEAT"]);
+for (const li of ul.children) li.hidden = false;
+const all = [...ul.children].filter(li => getComputedStyle(li).display !== "none").length;
+check("app styles: clearing the search shows every row", all, 3);
+frame.remove();
+style.remove();
+
+document.getElementById("summary").innerHTML =
+  `<span class="${failed ? "fail" : "pass"}">${passed} passed, ${failed} failed</span>`;
+document.title = `search tests: ${passed} passed, ${failed} failed`;
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // app.js: the screen. only calls db.js, import.js and player.js; never touches storage or audio directly
 import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
+import { matches, normalize, searchWords } from "./search.js?v=20";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
 } from "./player.js?v=16";
@@ -31,9 +32,6 @@ function sortSongs(songs, { by, reversed }) {
   const { main, tie } = SORTS[by];
   return [...songs].sort((a, b) => (reversed ? -main(a, b) : main(a, b)) || tie(a, b));
 }
-
-// search: lowercase, accents removed, so "Évidence" matches "evidence"
-const normalize = text => (text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 // ids of the rows currently shown, in order
 const visibleIds = () => [...$("songs").children].filter(li => !li.hidden).map(li => li.dataset.id);
@@ -240,10 +238,10 @@ function toggleSortMenu(open = $("sort-menu").hidden) {
 
 // show the rows whose title or artist contains every typed word
 function applySearch() {
-  const words = normalize($("search").value).split(/\s+/).filter(Boolean);
+  const words = searchWords($("search").value);
   let shown = 0;
   for (const li of $("songs").children) {
-    const hit = words.every(w => li.dataset.text.includes(w));
+    const hit = matches(li.dataset.text, words);
     li.hidden = !hit;
     if (hit) shown++;
   }

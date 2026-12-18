@@ -12,6 +12,8 @@
 <title>Player</title>
 <style>
   :root { --bg: #000000; --panel: #1c1c20; --text: #f2f2f4; --dim: #8e8e96; --accent: #e84c5e; --teal: #5cbec4; }
+  /* hidden always wins over display rules like li { display: flex } */
+  [hidden] { display: none !important; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px -apple-system, system-ui, sans-serif; }
   /* page at least screen height: without this a gap showed under the now-playing panel */
@@ -135,6 +137,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=19"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>
