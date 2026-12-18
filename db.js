@@ -231,3 +231,19 @@ export async function removeFromPlaylist(id, songId) {
     };
   });
 }
+
+// small values that survive closing the app: queue, current song, position, settings.
+// returns fallback if nothing is saved under that name yet
+export async function getState(name, fallback = undefined) {
+  const db = await getDb();
+  const value = await result(db.transaction("state").objectStore("state").get(name));
+  return value === undefined ? fallback : value;
+}
+
+// save a value under a name, replacing what was there.
+// values must be plain data (text, numbers, lists, objects), not functions or page elements
+export async function setState(name, value) {
+  await change("state", tx => {
+    tx.objectStore("state").put(value, name);
+  });
+}
