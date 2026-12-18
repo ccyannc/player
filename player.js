@@ -73,3 +73,18 @@ export function seekBy(secs) {
   const from = audio.seeking && seekTarget !== null ? seekTarget : audio.currentTime;
   seekTo(from + secs);
 }
+
+// the elapsed time and scrubber on the lock screen and carplay
+function updatePosition() {
+  if (!navigator.mediaSession?.setPositionState || !current || !isFinite(audio.duration)) return;
+  try {
+    navigator.mediaSession.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate,
+      // mid-jump, report where we're heading so the lock screen doesn't show the old time
+      position: Math.min(seekTarget ?? audio.currentTime, audio.duration),
+    });
+  } catch {
+    // ios rejects odd values while a song is still loading; the next update corrects it
+  }
+}
