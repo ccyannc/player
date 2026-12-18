@@ -217,3 +217,17 @@ export async function addToPlaylist(id, songId) {
     };
   });
 }
+
+// take one song out of a playlist; the song stays in the library.
+// fails if the playlist doesn't exist or doesn't have the song
+export async function removeFromPlaylist(id, songId) {
+  await change("playlists", (tx, fail) => {
+    const store = tx.objectStore("playlists");
+    store.get(id).onsuccess = e => {
+      const playlist = e.target.result;
+      if (!playlist) return fail("could not remove: playlist not found");
+      if (!playlist.songIds.includes(songId)) return fail(`"${playlist.name}" doesn't have this song`);
+      store.put({ ...playlist, songIds: playlist.songIds.filter(s => s !== songId) });
+    };
+  });
+}
