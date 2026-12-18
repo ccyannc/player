@@ -1,5 +1,7 @@
 // import.js: turn picked .m4a files into library songs
 
+import { saveSong } from "./db.js";
+
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 // title, artist, cover and youtube id from the tags inside an .m4a (moov → udta → meta → ilst).
@@ -80,4 +82,33 @@ export function checkPlays(file, timeoutMs = 10000) {
     timer = setTimeout(() => finish(reject, new Error("timed out checking the file")), timeoutMs);
     audio.src = url;
   });
+}
+
+// import picked files into the library, one at a time.
+// calls onProgress({ done, total, name }) after each file.
+// returns { saved: [titles], failed: [{ name, reason }] }
+export async function importFiles(files, onProgress = () => {}) {
+  const isM4a = f => /\.m4a$/i.test(f.name);
+  const songs = [...files].filter(isM4a);
+  const report = {
+    saved: [],
+    failed: [...files].filter(f => !isM4a(f)).map(f => ({ name: f.name, reason: "not an .m4a file" })),
+  };
+
+  for (const [i, file] of songs.entries()) {
+    try {
+      const tags = await readTags(file);
+      const missing = ["id", "title", "cover"].filter(k => !tags[k]);
+      if (missing.length) throw new Error(`missing in tags: ${missing.join(", ")}`);
+      const duration = await checkPlays(file);
+      // label the audio consistently, whatever the picker called it
+      const audio = new Blob([file], { type: "audio/mp4" });
+      await saveSong({ id: tags.id, title: tags.title, artist: tags.artist ?? "", duration, cover: tags.cover }, audio);
+      report.saved.push(tags.title);
+    } catch (err) {
+      report.failed.push({ name: file.name, reason: err.message });
+    }
+    onProgress({ done: i + 1, total: songs.length, name: file.name });
+  }
+  return report;
 }
