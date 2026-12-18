@@ -103,3 +103,32 @@ export async function getAudio(id) {
   const db = await getDb();
   return result(db.transaction("audio").objectStore("audio").get(id));
 }
+
+// remove a song everywhere: details, audio, and every playlist that has it.
+// fails if the song isn't in the library
+export async function deleteSong(id) {
+  const db = await getDb();
+  const tx = db.transaction(["songs", "audio", "playlists"], "readwrite");
+  const songs = tx.objectStore("songs");
+  let missing = false;
+  songs.get(id).onsuccess = e => {
+    if (!e.target.result) {
+      missing = true;
+      tx.abort();  // nothing gets written
+      return;
+    }
+    songs.delete(id);
+    tx.objectStore("audio").delete(id);
+    const playlists = tx.objectStore("playlists");
+    playlists.getAll().onsuccess = e2 => {
+      for (const p of e2.target.result) {
+        if (p.songIds.includes(id)) playlists.put({ ...p, songIds: p.songIds.filter(s => s !== id) });
+      }
+    };
+  };
+  try {
+    await finished(tx);
+  } catch (err) {
+    throw missing ? new Error(`could not delete ${id}: song not in library`) : err;
+  }
+}
