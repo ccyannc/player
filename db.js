@@ -76,3 +76,30 @@ export async function saveSong(song, audioFile) {
   tx.objectStore("audio").put(audioFile, song.id);
   await finished(tx);
 }
+
+// turn a single indexeddb request into a promise
+function result(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// one song's details (no audio), or undefined if it isn't in the library
+export async function getSong(id) {
+  const db = await getDb();
+  return result(db.transaction("songs").objectStore("songs").get(id));
+}
+
+// every song's details, newest first (for the library list)
+export async function getAllSongs() {
+  const db = await getDb();
+  const songs = await result(db.transaction("songs").objectStore("songs").getAll());
+  return songs.sort((a, b) => b.addedAt - a.addedAt);
+}
+
+// the .m4a for one song, only loaded when it's about to play
+export async function getAudio(id) {
+  const db = await getDb();
+  return result(db.transaction("audio").objectStore("audio").get(id));
+}
