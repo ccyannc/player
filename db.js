@@ -6,7 +6,7 @@ const DB_VERSION = 1;
 // stores:
 //   songs     { id, title, artist, duration, cover: Blob, addedAt }   key: id (youtube id)
 //   audio     the .m4a file as a Blob                                 key: id
-//   playlists { id, name, songIds: [...] }                            key: id
+//   playlists { id, name, songIds: [...], createdAt }                 key: id (random)
 //   state     small saved values: queue, current song, position      key: name
 export function openDb() {
   return new Promise((resolve, reject) => {
@@ -131,4 +131,30 @@ export async function deleteSong(id) {
   } catch (err) {
     throw missing ? new Error(`could not delete ${id}: song not in library`) : err;
   }
+}
+
+// new empty playlist; returns its id.
+// names must be non-empty and unique (ignoring upper/lower case)
+export async function createPlaylist(name) {
+  name = name.trim();
+  if (!name) throw new Error("playlist name is empty");
+  const db = await getDb();
+  const tx = db.transaction("playlists", "readwrite");
+  const store = tx.objectStore("playlists");
+  const id = crypto.randomUUID();
+  let duplicate = false;
+  store.getAll().onsuccess = e => {
+    if (e.target.result.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+      duplicate = true;
+      tx.abort();
+      return;
+    }
+    store.put({ id, name, songIds: [], createdAt: Date.now() });
+  };
+  try {
+    await finished(tx);
+  } catch (err) {
+    throw duplicate ? new Error(`a playlist named "${name}" already exists`) : err;
+  }
+  return id;
 }
