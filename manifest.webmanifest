@@ -7,7 +7,7 @@
   "background_color": "#121214",
   "theme_color": "#121214",
   "icons": [
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+    { "src": "icons/icon-b3-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/touch-icon-b3.png", "sizes": "180x180", "type": "image/png" }
   ]
 }
