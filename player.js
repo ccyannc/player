@@ -36,3 +36,20 @@ function showOnLockScreen(song) {
     artwork: [{ src: coverUrl, sizes: "512x512", type: song.cover.type || "image/jpeg" }],
   });
 }
+
+// stop where we are; resume() continues from the same spot
+export function pause() {
+  audio.pause();
+}
+
+// continue the loaded song; does nothing if no song is loaded yet
+export async function resume() {
+  if (!current) return;
+  await audio.play();
+}
+
+// the ▶︎/⏸ button: pause if playing, otherwise resume
+export async function toggle() {
+  if (audio.paused) await resume();
+  else pause();
+}
