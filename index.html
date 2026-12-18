@@ -25,6 +25,15 @@
   #sort-menu { position: absolute; top: calc(100% - 6px); right: 16px; z-index: 5; min-width: 250px; padding: 6px 0;
                background: #1c1c20; border: 1px solid #2a2a30; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
   #sort-menu[hidden] { display: none; }
+  header { flex-wrap: wrap; }
+  #search-bar { flex-basis: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  #search-bar[hidden] { display: none; }
+  /* 16px+ so ios doesn't zoom in when the field gets focus */
+  #search { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: #1c1c20;
+            color: var(--text); font: 17px -apple-system, system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
+  #search::placeholder { color: var(--dim); }
+  #search:focus { outline: none; }
+  #no-results { padding: 32px 16px; text-align: center; color: var(--dim); }
   #sort-menu button { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; border: 0;
                       background: none; color: var(--text); font: 16px -apple-system, system-ui, sans-serif; padding: 11px 16px; }
   #sort-menu .dir { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 14px; }
@@ -89,6 +98,11 @@
   </div>
   <input type="file" id="pick" multiple accept=".m4a,audio/mp4,audio/x-m4a">
   <div id="sort-menu" hidden></div>
+  <div id="search-bar" hidden>
+    <input id="search" type="search" placeholder="Search songs" enterkeyhint="search"
+           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button class="btn" id="search-cancel">Cancel</button>
+  </div>
 </header>
 
 <div id="logs" hidden>
@@ -103,6 +117,7 @@
 </div>
 <ul id="songs"></ul>
 <div id="empty" hidden>No songs yet. Tap Import.</div>
+<div id="no-results" hidden></div>
 
 <div id="np" hidden>
   <div class="row">
@@ -120,6 +135,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

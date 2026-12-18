@@ -32,6 +32,12 @@ function sortSongs(songs, { by, reversed }) {
   return [...songs].sort((a, b) => (reversed ? -main(a, b) : main(a, b)) || tie(a, b));
 }
 
+// search: lowercase, accents removed, so "Évidence" matches "evidence"
+const normalize = text => (text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+// ids of the rows currently shown, in order
+const visibleIds = () => [...$("songs").children].filter(li => !li.hidden).map(li => li.dataset.id);
+
 let listCoverUrls = [];   // cover addresses for the song list, released on redraw
 let playingId = null;
 
@@ -43,12 +49,12 @@ async function renderLibrary() {
   const ul = $("songs");
   ul.textContent = "";
   $("empty").hidden = songs.length > 0;
-  const ids = songs.map(s => s.id);
   for (const song of songs) {
     const url = URL.createObjectURL(song.cover);
     listCoverUrls.push(url);
     const li = document.createElement("li");
     li.dataset.id = song.id;
+    li.dataset.text = normalize(`${song.title} ${song.artist}`);   // what search looks through
     li.classList.toggle("playing", song.id === playingId);
     const img = document.createElement("img");
     img.src = url;
@@ -63,9 +69,10 @@ async function renderLibrary() {
     sub.textContent = [song.artist, fmt(song.duration)].filter(Boolean).join(" · ");
     t.append(title, sub);
     li.append(img, t);
-    li.onclick = () => play(song.id, ids).catch(showError);
+    li.onclick = () => play(song.id, visibleIds()).catch(showError);   // continue through what's shown
     ul.append(li);
   }
+  applySearch();   // keep the current search applied, e.g. after re-sorting
 }
 
 // now-playing bar: given to onChange(), so it runs whenever the song or play/pause changes
@@ -231,6 +238,36 @@ function toggleSortMenu(open = $("sort-menu").hidden) {
   }
 }
 
+// show the rows whose title or artist contains every typed word
+function applySearch() {
+  const words = normalize($("search").value).split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const li of $("songs").children) {
+    const hit = words.every(w => li.dataset.text.includes(w));
+    li.hidden = !hit;
+    if (hit) shown++;
+  }
+  $("no-results").hidden = !(words.length && shown === 0 && $("songs").children.length);
+  $("no-results").textContent = `No songs match "${$("search").value.trim()}".`;
+}
+
+// 🔍 opens the field under the header; cancel clears and closes it
+function setupSearch() {
+  const bar = $("search-bar"), input = $("search");
+  $("search-btn").onclick = () => {
+    bar.hidden = false;
+    input.focus();   // must happen inside the tap, or ios won't raise the keyboard
+  };
+  input.oninput = applySearch;
+  input.onkeydown = e => { if (e.key === "Enter") input.blur(); };   // search key: just hide the keyboard
+  $("search-cancel").onclick = () => {
+    input.value = "";
+    input.blur();
+    bar.hidden = true;
+    applySearch();
+  };
+}
+
 // log each song start (info: no dot), including the same song twice in a row
 let loggedLoads = 0;
 function logSongChange({ song, loads }) {
@@ -246,6 +283,7 @@ async function start() {
 
   setupPlayer();
   await setupSort();
+  setupSearch();
   await renderLibrary();
   onChange(drawNowPlaying);
   onChange(logSongChange);
