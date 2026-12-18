@@ -1,5 +1,5 @@
 // app.js: the screen. only calls db.js, import.js and player.js; never touches storage or audio directly
-import { getAllSongs, requestPersistence } from "./db.js";
+import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import {
   getPosition, next, onChange, play, previous, restorePlace, seekBy, seekTo, setupPlayer, toggle,
@@ -86,25 +86,77 @@ function setupSeekBar() {
   bar.addEventListener("pointermove", e => { if (bar.hasPointerCapture(e.pointerId)) seekFromTouch(e); });
 }
 
-// import button: picker → importFiles with progress → summary → redraw the list
-async function onImport(files) {
-  const status = $("status");
-  status.textContent = `Importing 0 / ${files.length}…`;
-  const report = await importFiles(files, ({ done, total, name }) => {
-    status.textContent = `Importing ${done} / ${total} – ${name}`;
-  });
-  const lines = [`${report.saved.length} saved, ${report.failed.length} failed`];
-  for (const f of report.failed) lines.push(`✗ ${f.name}: ${f.reason}`);
-  status.textContent = lines.join("\n");
-  await renderLibrary();
+// logs: import results and errors go here, never onto the main screen.
+// kept across launches (last 200), newest first
+const LOG_LIMIT = 200;
+let logEntries = [];
+
+async function log(text, kind = "info") {
+  logEntries.unshift({ time: Date.now(), text, kind });
+  logEntries.length = Math.min(logEntries.length, LOG_LIMIT);
+  if (kind === "error") $("logs-btn").classList.add("alert");
+  if (!$("logs").hidden) renderLogs();
+  await setState("log", logEntries).catch(() => {});
 }
 
 function showError(err) {
-  $("status").textContent = `✗ ${err.message}`;
+  log(err?.message ?? String(err), "error");
+}
+
+function renderLogs() {
+  const box = $("log-list");
+  box.textContent = "";
+  if (!logEntries.length) box.textContent = "Nothing logged yet.";
+  for (const e of logEntries) {
+    const row = document.createElement("div");
+    if (e.kind === "error") row.className = "error";
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = new Date(e.time).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    row.append(time, e.text);
+    box.append(row);
+  }
+}
+
+function setupLogs() {
+  $("logs-btn").onclick = () => {
+    $("logs-btn").classList.remove("alert");
+    renderLogs();
+    $("logs").hidden = false;
+  };
+  $("logs-close").onclick = () => { $("logs").hidden = true; };
+  $("logs-clear").onclick = () => {
+    logEntries = [];
+    renderLogs();
+    setState("log", logEntries).catch(() => {});
+  };
+  // anything that fails without a catch (e.g. auto-next while locked) still ends up here
+  window.addEventListener("unhandledrejection", e => showError(e.reason));
+  window.addEventListener("error", e => showError(e.error ?? e.message));
+}
+
+// import button: picker → importFiles; progress on the button itself, results in the logs
+async function onImport(files) {
+  const label = $("import-label");
+  label.textContent = `0 / ${files.length}`;
+  try {
+    const report = await importFiles(files, ({ done, total }) => {
+      label.textContent = `${done} / ${total}`;
+    });
+    await log(`import: ${report.saved.length} saved, ${report.failed.length} failed` +
+      (report.saved.length ? `\n${report.saved.join("\n")}` : ""));
+    for (const f of report.failed) await log(`import failed: ${f.name}: ${f.reason}`, "error");
+  } finally {
+    label.textContent = "Import";
+  }
+  await renderLibrary();
 }
 
 async function start() {
-  await requestPersistence();
+  logEntries = await getState("log", []);
+  setupLogs();
+  const storage = await requestPersistence();
+  if (!storage.persisted) log("storage is not permanent here (Safari tab?); use the Home Screen app", "error");
 
   setupPlayer();
   await renderLibrary();

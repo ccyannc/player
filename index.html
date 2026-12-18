@@ -18,7 +18,17 @@
            padding: calc(env(safe-area-inset-top) + 20px) 16px 12px; background: var(--bg); }
   h1 { margin: 0; font-size: 28px; font-weight: 700; }
   .btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 4px; }
-  #status { margin: 0 16px; color: var(--dim); font-size: 14px; white-space: pre-wrap; }
+  .actions { display: flex; align-items: center; gap: 14px; }
+  #logs-btn { color: var(--dim); font-weight: 500; position: relative; }
+  #logs-btn.alert::after { content: ""; position: absolute; top: 6px; right: -6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  #logs { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; }
+  #logs[hidden] { display: none; }
+  #logs header { position: static; }
+  #log-list { flex: 1; overflow-y: auto; margin: 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 16px);
+              font: 13px ui-monospace, Menlo, monospace; }
+  #log-list div { padding: 6px 0; border-bottom: 1px solid #26262b; white-space: pre-wrap; word-break: break-word; }
+  #log-list .time { color: var(--dim); margin-right: 8px; }
+  #log-list .error { color: #ff7b86; }
   #empty { color: var(--dim); text-align: center; margin-top: 30vh; }
   ul { list-style: none; margin: 0; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
   body.has-np ul { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
@@ -50,10 +60,23 @@
 <body>
 <header>
   <h1>Library</h1>
-  <label class="btn" for="pick">Import</label>
+  <div class="actions">
+    <button class="btn" id="logs-btn">Logs</button>
+    <label class="btn" for="pick" id="import-label">Import</label>
+  </div>
   <input type="file" id="pick" multiple accept=".m4a,audio/mp4,audio/x-m4a">
 </header>
-<div id="status"></div>
+
+<div id="logs" hidden>
+  <header>
+    <h1>Logs</h1>
+    <div class="actions">
+      <button class="btn" id="logs-clear" style="color: var(--dim)">Clear</button>
+      <button class="btn" id="logs-close">Done</button>
+    </div>
+  </header>
+  <div id="log-list"></div>
+</div>
 <ul id="songs"></ul>
 <div id="empty" hidden>No songs yet. Tap Import.</div>
 
@@ -73,6 +96,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
