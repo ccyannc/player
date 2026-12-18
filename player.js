@@ -7,6 +7,7 @@ let current = null;       // details of the loaded song
 let list = [];            // song ids being played through, in order
 let audioUrl = null;      // short-lived addresses for the loaded file and cover
 let coverUrl = null;
+let resumeAt = null;      // saved position waiting for the first play after reopening
 
 // load a song and show it (screen + lock screen) without starting it
 async function load(id, ids) {
@@ -17,6 +18,7 @@ async function load(id, ids) {
   audioUrl = URL.createObjectURL(file);
   coverUrl = URL.createObjectURL(song.cover);
   current = song;
+  resumeAt = null;
   showOnLockScreen(song);
   audio.src = audioUrl;
   // free the previous song's file and cover only now that nothing points at them
@@ -51,6 +53,12 @@ export function pause() {
 export async function resume() {
   if (!current) return;
   await audio.play();
+  // after reopening: ios only accepts the jump once playback has started
+  if (resumeAt !== null) {
+    const at = resumeAt;
+    resumeAt = null;
+    seekTo(at);
+  }
 }
 
 // the ▶︎/⏸ button: pause if playing, otherwise resume
@@ -66,17 +74,34 @@ let seekTarget = null;
 // stays inside the song; does nothing if no song is loaded
 export function seekTo(secs) {
   if (!current) return;
-  seekTarget = Math.max(0, Math.min(secs, (audio.duration || 0) - 0.1));
-  audio.currentTime = seekTarget;
-  updatePosition();   // function 8
+  // before the file is open its length is unknown: use the length saved at import
+  const length = isFinite(audio.duration) ? audio.duration : current.duration;
+  const target = Math.max(0, Math.min(secs, length - 0.1));
+  if (resumeAt !== null) {
+    // reopened but not played yet: move the saved spot, applied on play
+    resumeAt = target;
+    notify();
+    return;
+  }
+  seekTarget = target;
+  audio.currentTime = target;
+  updatePosition();
+}
+
+// where we are, as shown everywhere: the saved spot before the first play after reopening,
+// the target while a jump is really in progress (so a jump that never happens can't freeze
+// the bar), otherwise the audio's own position
+function positionNow() {
+  if (resumeAt !== null) return resumeAt;
+  if (audio.seeking && seekTarget !== null) return seekTarget;
+  return audio.currentTime;
 }
 
 // ±10 (buttons, lock screen, carplay). quick repeated presses count from where the
 // previous jump is heading, not from where the audio is right now
 export function seekBy(secs) {
   if (!current) return;
-  const from = audio.seeking && seekTarget !== null ? seekTarget : audio.currentTime;
-  seekTo(from + secs);
+  seekTo(positionNow() + secs);
 }
 
 // the elapsed time and scrubber on the lock screen and carplay
@@ -87,7 +112,7 @@ function updatePosition() {
       duration: audio.duration,
       playbackRate: audio.playbackRate,
       // mid-jump, report where we're heading so the lock screen doesn't show the old time
-      position: Math.min(seekTarget ?? audio.currentTime, audio.duration),
+      position: Math.min(positionNow(), audio.duration),
     });
   } catch {
     // ios rejects odd values while a song is still loading; the next update corrects it
@@ -117,7 +142,7 @@ export async function previous() {
 // remember song, position and list, so reopening the app picks up where you were
 async function savePlace() {
   if (!current) return;
-  await setState("nowPlaying", { songId: current.id, position: audio.currentTime, list });
+  await setState("nowPlaying", { songId: current.id, position: positionNow(), list });
 }
 
 // on startup: load the remembered song at its position, paused.
@@ -126,8 +151,8 @@ export async function restorePlace() {
   const place = await getState("nowPlaying");
   if (!place || !(await getSong(place.songId))) return;
   await load(place.songId, place.list);
-  // the position can only be set once the file's length is known
-  audio.addEventListener("loadedmetadata", () => seekTo(place.position), { once: true });
+  resumeAt = place.position;   // applied by resume(): ios won't jump before playback starts
+  notify();
 }
 
 // the screen signs up here to hear about changes: new song, playing / paused
@@ -149,7 +174,7 @@ function notify() {
 
 // for the progress bar: where we are and how long the song is (seconds)
 export function getPosition() {
-  return { position: seekTarget ?? audio?.currentTime ?? 0, duration: current ? audio.duration || current.duration : 0 };
+  return { position: current ? positionNow() : 0, duration: current ? audio.duration || current.duration : 0 };
 }
 
 // run once at startup: the <audio> element, audioSession, lock-screen buttons, auto-next, saving

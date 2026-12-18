@@ -3,7 +3,7 @@ import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import {
   getPosition, next, onChange, play, previous, restorePlace, seekBy, seekTo, setupPlayer, toggle,
-} from "./player.js";
+} from "./player.js?v=9";
 
 const $ = id => document.getElementById(id);
 const fmt = s => {
