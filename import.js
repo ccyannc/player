@@ -56,3 +56,28 @@ export async function readTags(file) {
   }
   return tags;
 }
+
+// confirm the phone can actually decode this file; resolves with its length in seconds.
+// rejects if it can't be played, or if the check takes longer than 10 s
+export function checkPlays(file, timeoutMs = 10000) {
+  return new Promise((resolve, reject) => {
+    const audio = new Audio();
+    const url = URL.createObjectURL(file);
+    let timer;
+    const finish = (settle, value) => {
+      clearTimeout(timer);
+      audio.removeAttribute("src");
+      audio.load();               // let go of the file
+      URL.revokeObjectURL(url);
+      settle(value);
+    };
+    audio.preload = "metadata";   // read the header only, don't buffer the song
+    audio.onloadedmetadata = () => {
+      if (isFinite(audio.duration) && audio.duration > 0) finish(resolve, audio.duration);
+      else finish(reject, new Error("file has no length"));
+    };
+    audio.onerror = () => finish(reject, new Error(`can't be played (media error ${audio.error?.code})`));
+    timer = setTimeout(() => finish(reject, new Error("timed out checking the file")), timeoutMs);
+    audio.src = url;
+  });
+}
