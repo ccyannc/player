@@ -158,3 +158,16 @@ export async function createPlaylist(name) {
   }
   return id;
 }
+
+// one playlist, or undefined if it doesn't exist
+export async function getPlaylist(id) {
+  const db = await getDb();
+  return result(db.transaction("playlists").objectStore("playlists").get(id));
+}
+
+// all playlists, a–z by name (for the playlist screen)
+export async function getAllPlaylists() {
+  const db = await getDb();
+  const playlists = await result(db.transaction("playlists").objectStore("playlists").getAll());
+  return playlists.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
