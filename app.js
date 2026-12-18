@@ -11,6 +11,9 @@ const fmt = s => {
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 };
 
+const PLAY_ICON = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M7 5h3.2a.8.8 0 0 1 .8.8v12.4a.8.8 0 0 1-.8.8H7a.8.8 0 0 1-.8-.8V5.8A.8.8 0 0 1 7 5zm6.8 0H17a.8.8 0 0 1 .8.8v12.4a.8.8 0 0 1-.8.8h-3.2a.8.8 0 0 1-.8-.8V5.8a.8.8 0 0 1 .8-.8z" fill="currentColor"/></svg>';
+
 let listCoverUrls = [];   // cover addresses for the song list, released on redraw
 let playingId = null;
 
@@ -57,7 +60,7 @@ function drawNowPlaying({ song, coverUrl, playing }) {
   $("np-artist").textContent = song?.artist ?? "";
   if (coverUrl) $("np-cover").src = coverUrl;
   else $("np-cover").removeAttribute("src");
-  $("toggle").textContent = playing ? "⏸" : "▶︎";
+  $("toggle").innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
   $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
   for (const li of $("songs").children) li.classList.toggle("playing", li.dataset.id === playingId);
 }
@@ -154,10 +157,27 @@ async function onImport(files) {
   await renderLibrary();
 }
 
+// temporary: measurements to track down the gap under the now-playing panel
+function logScreenSize() {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;bottom:0;height:0;padding-bottom:env(safe-area-inset-bottom)";
+  document.body.append(probe);
+  const inset = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+  probe.remove();
+  const np = $("np"), wasHidden = np.hidden;
+  np.hidden = false;
+  const r = np.getBoundingClientRect();
+  np.hidden = wasHidden;
+  log(`screen: window ${innerWidth}×${innerHeight}, device ${screen.width}×${screen.height}, ` +
+    `visible ${Math.round(visualViewport?.height ?? 0)}, bottom inset ${inset}, panel ${Math.round(r.top)}–${Math.round(r.bottom)}, ` +
+    `standalone ${navigator.standalone}`);
+}
+
 async function start() {
   logEntries = await getState("log", []);
   setupLogs();
   await requestPersistence();
+  logScreenSize();
 
   setupPlayer();
   await renderLibrary();
