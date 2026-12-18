@@ -151,3 +151,46 @@ function notify() {
 export function getPosition() {
   return { position: seekTarget ?? audio?.currentTime ?? 0, duration: current ? audio.duration || current.duration : 0 };
 }
+
+// run once at startup: the <audio> element, audioSession, lock-screen buttons, auto-next, saving
+export function setupPlayer() {
+  audio = document.createElement("audio");
+  audio.preload = "auto";
+  document.body.append(audio);
+
+  // tells ios this is a music player: auto-next keeps working with the screen locked (phase 0)
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+
+  // lock screen / carplay buttons. only ±10, no track buttons: those would replace the skip buttons
+  const ms = navigator.mediaSession;
+  if (ms) {
+    const handlers = {
+      play: () => resume(),
+      pause: () => pause(),
+      seekbackward: () => seekBy(-SKIP),   // ignore the offset ios sends; always 10
+      seekforward: () => seekBy(SKIP),
+      seekto: d => seekTo(d.seekTime),     // dragging the lock-screen scrubber
+    };
+    for (const [action, fn] of Object.entries(handlers)) {
+      try { ms.setActionHandler(action, fn); } catch { /* not supported in this browser */ }
+    }
+  }
+
+  // auto-next
+  audio.addEventListener("ended", () => next());
+
+  // keep the lock-screen clock right
+  audio.addEventListener("seeked", () => { seekTarget = null; updatePosition(); });
+  for (const ev of ["loadedmetadata", "play", "pause", "ratechange"]) audio.addEventListener(ev, updatePosition);
+
+  // tell ios and the screen about play / pause, wherever it came from
+  audio.addEventListener("play", () => { if (ms) ms.playbackState = "playing"; notify(); savePlace(); });
+  audio.addEventListener("pause", () => { if (ms) ms.playbackState = "paused"; notify(); savePlace(); });
+
+  // remember your place: every 5 s while playing, plus on play / pause above and when the app is hidden
+  let lastSave = 0;
+  audio.addEventListener("timeupdate", () => {
+    if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePlace(); }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) savePlace(); });
+}
