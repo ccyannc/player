@@ -7,6 +7,7 @@ let current = null;       // details of the loaded song
 let list = [];            // song ids being played through, in order
 let audioUrl = null;      // short-lived addresses for the loaded file and cover
 let coverUrl = null;
+let loads = 0;            // counts every song load, so a repeat of the same song still counts as a new one
 
 // load a song and show it (screen + lock screen) without starting it
 async function load(id, ids) {
@@ -17,6 +18,7 @@ async function load(id, ids) {
   audioUrl = URL.createObjectURL(file);
   coverUrl = URL.createObjectURL(song.cover);
   current = song;
+  loads++;
   showOnLockScreen(song);
   audio.src = audioUrl;
   // free the previous song's file and cover only now that nothing points at them
@@ -132,7 +134,7 @@ export function onChange(fn) {
 
 // what the screen needs to draw the now-playing bar
 function snapshot() {
-  return { song: current, coverUrl, playing: !!audio && !audio.paused };
+  return { song: current, coverUrl, playing: !!audio && !audio.paused, loads };
 }
 
 function notify() {

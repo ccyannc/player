@@ -3,7 +3,7 @@ import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
-} from "./player.js?v=11";
+} from "./player.js?v=16";
 
 const $ = id => document.getElementById(id);
 const fmt = s => {
@@ -171,6 +171,14 @@ async function onImport(files) {
   await renderLibrary();
 }
 
+// log each song start (info: no dot), including the same song twice in a row
+let loggedLoads = 0;
+function logSongChange({ song, loads }) {
+  if (!song || loads === loggedLoads) return;
+  loggedLoads = loads;
+  log(`playing: ${song.title} — ${song.artist}`);
+}
+
 async function start() {
   logEntries = await getState("log", []);
   setupLogs();
@@ -179,6 +187,7 @@ async function start() {
   setupPlayer();
   await renderLibrary();
   onChange(drawNowPlaying);
+  onChange(logSongChange);
 
   $("prev").onclick = () => previous().catch(showError);
   $("back").onclick = () => seekBy(-10);
