@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>import.js tests</title>
+<style>
+  body { font: 14px ui-monospace, Menlo, monospace; margin: 20px; background: #111; color: #ddd; }
+  .pass { color: #7d7; } .fail { color: #f77; } .detail { color: #888; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h3>import.js tests</h3>
+<div id="out"></div>
+<script type="module">
+// fixtures come from dev/make_fixtures.py; expected.json says what readTags must return for each
+import { readTags } from "../import.js";
+
+const out = document.getElementById("out");
+let passed = 0, failed = 0;
+
+function report(ok, name, detail = "") {
+  ok ? passed++ : failed++;
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="${ok ? "pass" : "fail"}">${ok ? "✅" : "❌"} ${name}</span> <span class="detail">${detail}</span>`;
+  out.append(line);
+}
+
+async function sha256(blob) {
+  const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+const expected = await (await fetch("fixtures/expected.json", { cache: "no-store" })).json();
+
+for (const [name, want] of Object.entries(expected)) {
+  const blob = await (await fetch(`fixtures/${name}`, { cache: "no-store" })).blob();
+  const file = new File([blob], name, { type: "audio/x-m4a" });  // what the ios picker hands over
+  let got;
+  try {
+    got = await readTags(file);
+  } catch (err) {
+    report(false, `${name}: ${want.why}`, `threw: ${err.message}`);
+    continue;
+  }
+  const problems = [];
+  for (const key of ["title", "artist", "id"]) {
+    if (got[key] !== want[key]) problems.push(`${key}: got ${JSON.stringify(got[key])}, want ${JSON.stringify(want[key])}`);
+  }
+  if (want.cover_sha256 === null) {
+    if (got.cover !== null) problems.push(`cover: got Blob(${got.cover.size}), want null`);
+  } else if (!(got.cover instanceof Blob)) {
+    problems.push(`cover: got ${got.cover}, want an image`);
+  } else {
+    if (got.cover.type !== want.cover_type) problems.push(`cover type: got ${got.cover.type}, want ${want.cover_type}`);
+    if ((await sha256(got.cover)) !== want.cover_sha256) problems.push("cover bytes differ");
+  }
+  const shown = { ...got, cover: got.cover ? `${got.cover.type} ${got.cover.size} B` : null };
+  report(!problems.length, `${name}: ${want.why}`, problems.length ? problems.join("; ") : JSON.stringify(shown));
+}
+
+const summary = document.createElement("h3");
+summary.className = failed ? "fail" : "pass";
+summary.textContent = `${passed} passed, ${failed} failed`;
+out.append(summary);
+document.title = `${failed ? "❌" : "✅"} import.js tests`;
+</script>
+</body>

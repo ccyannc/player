@@ -1,0 +1,106 @@
+{
+ "downloader.m4a": {
+  "why": "written by the real downloader write_tags()",
+  "title": "Test Title",
+  "artist": "Test Artist",
+  "id": "abcDEF12_-3",
+  "cover_sha256": "1cd49af333e6a0ef9d081a79aa2939dfb0d73a36372fee868962dd3731c30499",
+  "cover_type": "image/jpeg"
+ },
+ "unicode.m4a": {
+  "why": "japanese + symbols decode correctly",
+  "title": "祝福",
+  "artist": "YOASOBI · Ado",
+  "id": "abcDEF12_-3",
+  "cover_sha256": "1cd49af333e6a0ef9d081a79aa2939dfb0d73a36372fee868962dd3731c30499",
+  "cover_type": "image/jpeg"
+ },
+ "png-cover.m4a": {
+  "why": "png cover comes back as image/png",
+  "title": "Png",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": "d9b48a0621c04b72cfbee8b502a2347d007cd7bafc4b6670fb4c32eba7c707e0",
+  "cover_type": "image/png"
+ },
+ "link-comment.m4a": {
+  "why": "old-style full link is not an id",
+  "title": "Old",
+  "artist": "A",
+  "id": null,
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "bad-id.m4a": {
+  "why": "too-short comment is not an id",
+  "title": "Bad",
+  "artist": "A",
+  "id": null,
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "spaces.m4a": {
+  "why": "text and id are trimmed",
+  "title": "Padded",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "no-cover.m4a": {
+  "why": "missing cover is null",
+  "title": "No cover",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "no-tags.m4a": {
+  "why": "file with no tags: all null",
+  "title": null,
+  "artist": null,
+  "id": null,
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "moov-at-end.m4a": {
+  "why": "index after the audio (not faststart)",
+  "title": "End",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": "1cd49af333e6a0ef9d081a79aa2939dfb0d73a36372fee868962dd3731c30499",
+  "cover_type": "image/jpeg"
+ },
+ "quicktime-meta.m4a": {
+  "why": "quicktime-style meta (no version bytes)",
+  "title": "QT",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "size64-mdat.m4a": {
+  "why": "audio box with a 64-bit size header",
+  "title": "Big",
+  "artist": "A",
+  "id": "abcDEF12_-3",
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "not-mp4.m4a": {
+  "why": "not an mp4: all null, no crash",
+  "title": null,
+  "artist": null,
+  "id": null,
+  "cover_sha256": null,
+  "cover_type": null
+ },
+ "truncated.m4a": {
+  "why": "cut off inside the index: no crash",
+  "title": null,
+  "artist": null,
+  "id": null,
+  "cover_sha256": null,
+  "cover_type": null
+ }
+}
