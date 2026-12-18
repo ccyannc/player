@@ -88,3 +88,23 @@ function updatePosition() {
     // ios rejects odd values while a song is still loading; the next update corrects it
   }
 }
+
+// ⏭ and auto-next: the next song in the list that's still in the library.
+// at the end of the list nothing happens; deleted songs are skipped
+export async function next() {
+  if (!current) return;
+  for (let i = list.indexOf(current.id) + 1; i < list.length; i++) {
+    if (await getSong(list[i])) return play(list[i]);
+  }
+}
+
+// ⏮: more than 3 s into the song restarts it; otherwise the previous song in the list.
+// on the first song, it restarts
+export async function previous() {
+  if (!current) return;
+  if (audio.currentTime > 3) return seekTo(0);
+  for (let i = list.indexOf(current.id) - 1; i >= 0; i--) {
+    if (await getSong(list[i])) return play(list[i]);
+  }
+  seekTo(0);
+}
