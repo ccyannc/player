@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>db.js tests</title>
+<style>
+  body { font: 14px ui-monospace, Menlo, monospace; margin: 20px; background: #111; color: #ddd; }
+  .pass { color: #7d7; } .fail { color: #f77; } .detail { color: #888; }
+</style>
+</head>
+<body>
+<h3>db.js tests</h3>
+<div id="out"></div>
+<script type="module">
+// runs against this page's own origin (127.0.0.1), never the phone's library
+import * as db from "../db.js";
+
+const out = document.getElementById("out");
+let passed = 0, failed = 0;
+
+function report(ok, name, detail = "") {
+  ok ? passed++ : failed++;
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="${ok ? "pass" : "fail"}">${ok ? "✅" : "❌"} ${name}</span> <span class="detail">${detail}</span>`;
+  out.append(line);
+}
+
+// fn returns true/false, or [ok, detail]
+async function check(name, fn) {
+  try {
+    const r = await fn();
+    const [ok, detail] = Array.isArray(r) ? r : [r, ""];
+    report(ok, name, detail);
+  } catch (err) {
+    report(false, name, "threw: " + err.message);
+  }
+}
+
+// passes only if fn throws an error containing `text`
+async function expectError(name, fn, text) {
+  try {
+    await fn();
+    report(false, name, "did not fail");
+  } catch (err) {
+    report(err.message.includes(text), name, "error: " + err.message);
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const bytes = async blob => [...new Uint8Array(await blob.arrayBuffer())].join(",");
+const cover = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], { type: "image/jpeg" });
+const audioA = new Blob([new Uint8Array([10, 20, 30, 40])], { type: "audio/mp4" });
+const audioB = new Blob([new Uint8Array([50, 60])], { type: "audio/mp4" });
+const songA = { id: "AAAAAAAAAAA", title: "Song A", artist: "Artist A", duration: 200, cover };
+const songB = { id: "BBBBBBBBBBB", title: "Song B", artist: "Artist B", duration: 100, cover };
+
+// start from an empty database every run
+await new Promise((resolve, reject) => {
+  const req = indexedDB.deleteDatabase("player");
+  req.onsuccess = req.onblocked = resolve;
+  req.onerror = () => reject(req.error);
+});
+
+await check("openDb() creates songs, audio, playlists, state", async () => {
+  const conn = await db.openDb();
+  const names = [...conn.objectStoreNames].sort().join(", ");
+  conn.close();
+  return [names === "audio, playlists, songs, state", names];
+});
+
+await check("requestPersistence() returns a result", async () => {
+  const r = await db.requestPersistence();
+  return [typeof r.persisted === "boolean", JSON.stringify(r)];
+});
+
+let firstAddedAt;
+await check("saveSong() then getSong() returns the same details", async () => {
+  await db.saveSong(songA, audioA);
+  const s = await db.getSong(songA.id);
+  firstAddedAt = s.addedAt;
+  const ok = s.title === "Song A" && s.artist === "Artist A" && s.duration === 200 &&
+    s.cover instanceof Blob && (await bytes(s.cover)) === (await bytes(cover)) && typeof s.addedAt === "number";
+  return [ok, JSON.stringify({ ...s, cover: `Blob(${s.cover?.size})` })];
+});
+
+await check("saveSong() again with a new title keeps addedAt", async () => {
+  await sleep(5);
+  await db.saveSong({ ...songA, title: "Song A (fixed)" }, audioA);
+  const s = await db.getSong(songA.id);
+  return [s.title === "Song A (fixed)" && s.addedAt === firstAddedAt, `title "${s.title}", addedAt ${s.addedAt} vs ${firstAddedAt}`];
+});
+
+await check("saveSong() ignores extra fields", async () => {
+  await db.saveSong({ ...songA, title: "Song A (fixed)", junk: "x" }, audioA);
+  const s = await db.getSong(songA.id);
+  return [!("junk" in s), Object.keys(s).join(", ")];
+});
+
+await expectError("saveSong() with no cover fails", () => db.saveSong({ ...songB, cover: null }, audioB), "incomplete song");
+await expectError("saveSong() with no audio fails", () => db.saveSong(songB, null), "incomplete song");
+
+await check("getAllSongs() lists newest first", async () => {
+  await sleep(5);
+  await db.saveSong(songB, audioB);
+  const ids = (await db.getAllSongs()).map(s => s.id);
+  return [ids.join() === [songB.id, songA.id].join(), ids.join(", ")];
+});
+
+await check("getAudio() returns the saved bytes", async () => {
+  const a = await db.getAudio(songA.id);
+  return [a instanceof Blob && (await bytes(a)) === (await bytes(audioA)), a && `Blob(${a.size}) ${await bytes(a)}`];
+});
+
+await check("getSong() on a missing id returns undefined", async () => {
+  return (await db.getSong("missing0000")) === undefined;
+});
+
+await check("deleteSong() removes song, audio, and playlist entries", async () => {
+  // no playlist functions yet: write a playlist directly
+  const conn = await db.openDb();
+  await new Promise((resolve, reject) => {
+    const tx = conn.transaction("playlists", "readwrite");
+    tx.objectStore("playlists").put({ id: "p1", name: "test", songIds: [songA.id, songB.id] });
+    tx.objectStore("playlists").put({ id: "p2", name: "other", songIds: [songB.id] });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+
+  await db.deleteSong(songA.id);
+
+  const p = await new Promise((resolve, reject) => {
+    const req = conn.transaction("playlists").objectStore("playlists").getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  conn.close();
+  const p1 = p.find(x => x.id === "p1"), p2 = p.find(x => x.id === "p2");
+  const ok = (await db.getSong(songA.id)) === undefined && (await db.getAudio(songA.id)) === undefined &&
+    p1.songIds.join() === songB.id && p2.songIds.join() === songB.id;
+  return [ok, `p1: [${p1.songIds}], p2: [${p2.songIds}]`];
+});
+
+await expectError("deleteSong() on a missing id fails", () => db.deleteSong("missing0000"), "song not in library");
+
+await check("failed delete changed nothing", async () => {
+  const s = await db.getSong(songB.id);
+  return [s?.title === "Song B" && (await db.getAudio(songB.id)) !== undefined, s ? "song B still there" : "song B gone!"];
+});
+
+const summary = document.createElement("h3");
+summary.className = failed ? "fail" : "pass";
+summary.textContent = `${passed} passed, ${failed} failed`;
+out.append(summary);
+document.title = `${failed ? "❌" : "✅"} db.js tests`;
+</script>
+</body>
