@@ -53,3 +53,23 @@ export async function toggle() {
   if (audio.paused) await resume();
   else pause();
 }
+
+// where the last jump is heading; set until the audio gets there (cleared in setupPlayer)
+let seekTarget = null;
+
+// jump to a point in the song (the scrubber, in the app or on the lock screen).
+// stays inside the song; does nothing if no song is loaded
+export function seekTo(secs) {
+  if (!current) return;
+  seekTarget = Math.max(0, Math.min(secs, (audio.duration || 0) - 0.1));
+  audio.currentTime = seekTarget;
+  updatePosition();   // function 8
+}
+
+// ±10 (buttons, lock screen, carplay). quick repeated presses count from where the
+// previous jump is heading, not from where the audio is right now
+export function seekBy(secs) {
+  if (!current) return;
+  const from = audio.seeking && seekTarget !== null ? seekTarget : audio.currentTime;
+  seekTo(from + secs);
+}
