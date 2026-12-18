@@ -200,3 +200,20 @@ export async function deletePlaylist(id) {
     };
   });
 }
+
+// add a song to the end of a playlist.
+// fails if the playlist or song doesn't exist, or the song is already in it
+export async function addToPlaylist(id, songId) {
+  await change(["playlists", "songs"], (tx, fail) => {
+    const store = tx.objectStore("playlists");
+    store.get(id).onsuccess = e => {
+      const playlist = e.target.result;
+      if (!playlist) return fail("could not add: playlist not found");
+      if (playlist.songIds.includes(songId)) return fail(`"${playlist.name}" already has this song`);
+      tx.objectStore("songs").count(songId).onsuccess = e2 => {
+        if (!e2.target.result) return fail(`could not add ${songId}: song not in library`);
+        store.put({ ...playlist, songIds: [...playlist.songIds, songId] });
+      };
+    };
+  });
+}
