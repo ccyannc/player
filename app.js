@@ -135,19 +135,21 @@ function setupLogs() {
   window.addEventListener("error", e => showError(e.error ?? e.message));
 }
 
-// import button: picker → importFiles; progress on the button itself, results in the logs
+// + button: picker → importFiles; progress replaces the + while it runs, results go to the logs
 async function onImport(files) {
-  const label = $("import-label");
-  label.textContent = `0 / ${files.length}`;
+  const label = $("import-label"), progress = $("import-progress");
+  label.classList.add("busy");
+  progress.textContent = `0 / ${files.length}`;
   try {
     const report = await importFiles(files, ({ done, total }) => {
-      label.textContent = `${done} / ${total}`;
+      progress.textContent = `${done} / ${total}`;
     });
     await log(`import: ${report.saved.length} saved, ${report.failed.length} failed` +
       (report.saved.length ? `\n${report.saved.join("\n")}` : ""));
     for (const f of report.failed) await log(`import failed: ${f.name}: ${f.reason}`, "error");
   } finally {
-    label.textContent = "Import";
+    progress.textContent = "";
+    label.classList.remove("busy");
   }
   await renderLibrary();
 }

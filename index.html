@@ -19,8 +19,12 @@
   h1 { margin: 0; font-size: 28px; font-weight: 700; }
   .btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 4px; }
   .actions { display: flex; align-items: center; gap: 14px; }
-  #logs-btn { color: var(--dim); font-weight: 500; position: relative; }
-  #logs-btn.alert::after { content: ""; position: absolute; top: 6px; right: -6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .btn.icon { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; }
+  #logs-btn { color: var(--dim); position: relative; }
+  #import-progress { font-size: 15px; font-variant-numeric: tabular-nums; }
+  #import-progress:empty { display: none; }
+  #import-label.busy #import-icon { display: none; }
+  #logs-btn.alert::after { content: ""; position: absolute; top: 4px; right: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   #logs { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; }
   #logs[hidden] { display: none; }
   #logs header { position: static; }
@@ -61,8 +65,8 @@
 <header>
   <h1>Library</h1>
   <div class="actions">
-    <button class="btn" id="logs-btn">Logs</button>
-    <label class="btn" for="pick" id="import-label">Import</label>
+    <button class="btn icon" id="logs-btn" aria-label="Logs"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
+    <label class="btn icon" for="pick" id="import-label" aria-label="Import songs"><span id="import-icon"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></span><span id="import-progress"></span></label>
   </div>
   <input type="file" id="pick" multiple accept=".m4a,audio/mp4,audio/x-m4a">
 </header>
@@ -78,7 +82,7 @@
   <div id="log-list"></div>
 </div>
 <ul id="songs"></ul>
-<div id="empty" hidden>No songs yet. Tap Import.</div>
+<div id="empty" hidden>No songs yet. Tap + to import.</div>
 
 <div id="np" hidden>
   <div class="row">
@@ -96,6 +100,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>
