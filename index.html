@@ -20,9 +20,11 @@
            padding: 20px 16px 12px; background: var(--bg); }
   h1 { margin: 0; font-size: 28px; font-weight: 700; }
   .btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 4px; }
-  .actions { display: flex; align-items: center; gap: 16px; }
+  .actions { display: flex; align-items: center; gap: 10px; }
+  #search-btn, #sort-btn { color: var(--text); }
   .btn.icon { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; }
-  #logs-btn { color: var(--dim); font-weight: 500; position: relative; }
+  /* hold the title for logs: no text selection or ios callout menu */
+  #title { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #import-label { color: var(--accent); }
   /* icons as plain blocks so text spacing can't nudge them off centre */
   .btn.icon svg { display: block; }
@@ -30,7 +32,7 @@
   #import-progress { font-size: 15px; font-variant-numeric: tabular-nums; }
   #import-progress:empty { display: none; }
   #import-label.busy #import-icon { display: none; }
-  #logs-btn.alert::after { content: ""; position: absolute; top: 6px; right: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  #title.alert::after { content: ""; position: absolute; top: 4px; right: -10px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   #logs { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; }
   #logs[hidden] { display: none; }
   #logs header { position: static; }
@@ -71,10 +73,11 @@
 </head>
 <body>
 <header>
-  <h1>Library</h1>
+  <h1 id="title">Library</h1>
   <div class="actions">
-    <button class="btn" id="logs-btn">Logs</button>
-    <label class="btn" for="pick" id="import-label"><span id="import-icon">Import</span><span id="import-progress"></span></label>
+    <button class="btn icon" id="search-btn" aria-label="Search"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 15l5 5M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="btn icon" id="sort-btn" aria-label="Sort"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5v14M2 16l3 3 3-3M11 6h10M11 10.3h8M11 14.6h6M11 18.9h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <label class="btn icon" for="pick" id="import-label" aria-label="Import songs"><span id="import-icon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="import-progress"></span></label>
   </div>
   <input type="file" id="pick" multiple accept=".m4a,audio/mp4,audio/x-m4a">
 </header>
@@ -108,6 +111,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>

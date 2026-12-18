@@ -97,7 +97,7 @@ let logEntries = [];
 async function log(text, kind = "info") {
   logEntries.unshift({ time: Date.now(), text, kind });
   logEntries.length = Math.min(logEntries.length, LOG_LIMIT);
-  if (kind === "error") $("logs-btn").classList.add("alert");
+  if (kind === "error") $("title").classList.add("alert");
   if (!$("logs").hidden) renderLogs();
   await setState("log", logEntries).catch(() => {});
 }
@@ -121,12 +121,27 @@ function renderLogs() {
   }
 }
 
+// run fn when a finger stays on el for ms; lifting or moving (a scroll) cancels it
+function onLongPress(el, fn, ms = 500) {
+  let timer = null, startX = 0, startY = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener("pointerdown", e => {
+    startX = e.clientX; startY = e.clientY;
+    timer = setTimeout(() => { timer = null; fn(); }, ms);
+  });
+  el.addEventListener("pointermove", e => {
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, cancel);
+}
+
+// hold the title to open the logs
 function setupLogs() {
-  $("logs-btn").onclick = () => {
-    $("logs-btn").classList.remove("alert");
+  onLongPress($("title"), () => {
+    $("title").classList.remove("alert");
     renderLogs();
     $("logs").hidden = false;
-  };
+  });
   $("logs-close").onclick = () => { $("logs").hidden = true; };
   $("logs-clear").onclick = () => {
     logEntries = [];
@@ -138,7 +153,7 @@ function setupLogs() {
   window.addEventListener("error", e => showError(e.error ?? e.message));
 }
 
-// + button: picker → importFiles; progress replaces the + while it runs, results go to the logs
+// import button: picker → importFiles; progress replaces the icon while it runs, results go to the logs
 async function onImport(files) {
   const label = $("import-label"), progress = $("import-progress");
   label.classList.add("busy");
