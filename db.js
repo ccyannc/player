@@ -42,3 +42,37 @@ export async function requestPersistence() {
   const { usage, quota } = await navigator.storage.estimate();
   return { supported: true, persisted, usage, quota };
 }
+
+// one shared connection, opened on first use
+let dbPromise = null;
+function getDb() {
+  return (dbPromise ??= openDb());
+}
+
+// resolve when a transaction has been written to disk, or fail with its error
+function finished(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("save cancelled"));
+  });
+}
+
+// add or replace a song: details and audio in one transaction, so a song is never half-saved
+// song: { id, title, artist, duration, cover: Blob }, audioFile: the .m4a (File or Blob)
+export async function saveSong(song, audioFile) {
+  if (!song.id || !(song.cover instanceof Blob) || !(audioFile instanceof Blob)) {
+    throw new Error(`saveSong: incomplete song ${song.id ?? "(no id)"}`);
+  }
+  const db = await getDb();
+  const tx = db.transaction(["songs", "audio"], "readwrite");
+  const songs = tx.objectStore("songs");
+  // keep the original date when re-importing a song
+  songs.get(song.id).onsuccess = e => {
+    const addedAt = e.target.result?.addedAt ?? Date.now();
+    const { id, title, artist, duration, cover } = song;
+    songs.put({ id, title, artist, duration, cover, addedAt });
+  };
+  tx.objectStore("audio").put(audioFile, song.id);
+  await finished(tx);
+}
