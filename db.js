@@ -189,3 +189,14 @@ export async function renamePlaylist(id, name) {
     };
   });
 }
+
+// delete a playlist; its songs stay in the library. fails if it doesn't exist
+export async function deletePlaylist(id) {
+  await change("playlists", (tx, fail) => {
+    const store = tx.objectStore("playlists");
+    store.get(id).onsuccess = e => {
+      if (!e.target.result) return fail("could not delete: playlist not found");
+      store.delete(id);
+    };
+  });
+}
