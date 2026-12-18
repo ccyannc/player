@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icon options</title>
+<style>
+  body { margin: 0; font: 15px -apple-system, system-ui, sans-serif; background: #121214; color: #eee; }
+  h1 { font-size: 22px; margin: 20px 16px 4px; }
+  p { margin: 0 16px 16px; color: #8e8e96; }
+  .wall { display: flex; justify-content: space-around; padding: 28px 12px; }
+  .wall.dark { background: linear-gradient(160deg, #1d2333, #0b0d12); }
+  .wall.light { background: linear-gradient(160deg, #e9e4dc, #b9c6d6); }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; }
+  .app img { width: 60px; height: 60px; border-radius: 22.4%; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .app span { font-size: 12px; }
+  .light .app span { color: #111; }
+  .big { display: flex; flex-direction: column; gap: 24px; align-items: center; padding: 24px 16px 40px; }
+  .big figure { margin: 0; text-align: center; }
+  .big img { width: 180px; height: 180px; border-radius: 22.4%; }
+  .big figcaption { margin-top: 8px; color: #8e8e96; }
+</style>
+</head>
+<body>
+<h1>Icon options</h1>
+<p>Home Screen size, on a dark and a light wallpaper.</p>
+<div class="wall dark">
+  <div class="app"><img src="icons/a-groove-180.png" alt=""><span>A</span></div>
+  <div class="app"><img src="icons/b-pulse-180.png" alt=""><span>B</span></div>
+  <div class="app"><img src="icons/c-orbit-180.png" alt=""><span>C</span></div>
+  <div class="app"><img src="../icons/apple-touch-icon.png" alt=""><span>now</span></div>
+</div>
+<div class="wall light">
+  <div class="app"><img src="icons/a-groove-180.png" alt=""><span>A</span></div>
+  <div class="app"><img src="icons/b-pulse-180.png" alt=""><span>B</span></div>
+  <div class="app"><img src="icons/c-orbit-180.png" alt=""><span>C</span></div>
+  <div class="app"><img src="../icons/apple-touch-icon.png" alt=""><span>now</span></div>
+</div>
+<div class="big">
+  <figure><img src="icons/a-groove-512.png" alt=""><figcaption>A · groove: vinyl rings, coral label</figcaption></figure>
+  <figure><img src="icons/b-pulse-512.png" alt=""><figcaption>B · pulse: five soft bars, coral centre</figcaption></figure>
+  <figure><img src="icons/c-orbit-512.png" alt=""><figcaption>C · orbit: open ring with a playhead dot</figcaption></figure>
+</div>
+</body>
+</html>
