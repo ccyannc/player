@@ -92,8 +92,69 @@ import("../import.js").then(async ({ checkPlays }) => {
   avg.className = "detail";
   avg.textContent = `average check time: ${(total / count).toFixed(0)} ms per file`;
   out.append(avg);
+  await testImportFiles();
   finish();
 });
+
+// importFiles: the whole import over every fixture plus a stray non-song file
+async function testImportFiles() {
+  const { importFiles } = await import("../import.js");
+  const { getAllSongs, getAudio } = await import("../db.js");
+  const heading = document.createElement("h4");
+  heading.textContent = "importFiles";
+  out.append(heading);
+
+  // this page's own database (127.0.0.1), emptied first
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase("player");
+    req.onsuccess = req.onblocked = resolve;
+    req.onerror = () => reject(req.error);
+  });
+
+  const files = [];
+  for (const name of Object.keys(expected)) {
+    const blob = await (await fetch(`fixtures/${name}`, { cache: "no-store" })).blob();
+    files.push(new File([blob], name, { type: "audio/x-m4a" }));
+  }
+  files.push(new File(["not a song"], "notes.txt", { type: "text/plain" }));
+
+  // a fixture is saved only if it has id + title + cover and the player accepts it
+  const shouldSave = ([, w]) => w.id && w.title && w.cover_sha256 && w.plays !== false;
+  const wantSaved = Object.entries(expected).filter(shouldSave).map(([, w]) => w.title);
+  const wantFailed = [...Object.entries(expected).filter(e => !shouldSave(e)).map(([n]) => n), "notes.txt"];
+
+  const progress = [];
+  const t0 = performance.now();
+  const report = await importFiles(files, p => progress.push(p));
+  const ms = performance.now() - t0;
+
+  report_(JSON.stringify(report.saved) === JSON.stringify(wantSaved),
+    "saves exactly the complete, playable files", `saved: ${JSON.stringify(report.saved)}`);
+  const failedNames = report.failed.map(f => f.name).sort();
+  report_(JSON.stringify(failedNames) === JSON.stringify([...wantFailed].sort()),
+    "reports every other file as failed, with a reason",
+    report.failed.map(f => `${f.name}: ${f.reason}`).join("\n"));
+  report_(report.failed.every(f => f.reason), "every failure has a reason");
+
+  const m4aCount = files.filter(f => f.name.endsWith(".m4a")).length;
+  const steady = progress.every((p, i) => p.done === i + 1 && p.total === m4aCount);
+  report_(progress.length === m4aCount && steady, "progress counts 1..n over the .m4a files",
+    `${progress.length} calls, last ${JSON.stringify(progress.at(-1))}`);
+
+  // every saved fixture shares one youtube id, so the library ends with one song: the last one saved
+  const lib = await getAllSongs();
+  const audio = lib[0] && await getAudio(lib[0].id);
+  report_(lib.length === 1 && lib[0].title === wantSaved.at(-1) && Math.abs(lib[0].duration - 2) < 0.2,
+    "same id imported again replaces, no duplicates",
+    lib.map(x => `${x.id} "${x.title}" ${x.duration?.toFixed(2)} s`).join(", "));
+  report_(audio?.type === "audio/mp4", "audio stored as audio/mp4 (picker said audio/x-m4a)", `type ${audio?.type}`);
+
+  const info = document.createElement("div");
+  info.className = "detail";
+  info.textContent = `importFiles: ${files.length} files in ${ms.toFixed(0)} ms`;
+  out.append(info);
+}
+const report_ = (ok, name, detail) => report(ok, name, detail);
 
 function finish() {
 const summary = document.createElement("h3");
