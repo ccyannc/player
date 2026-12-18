@@ -160,16 +160,17 @@ async function onImport(files) {
 // temporary: measurements to track down the gap under the now-playing panel
 function logScreenSize() {
   const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;bottom:0;height:0;padding-bottom:env(safe-area-inset-bottom)";
+  probe.style.cssText = "position:fixed;bottom:0;height:0;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)";
   document.body.append(probe);
   const inset = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+  const top = parseFloat(getComputedStyle(probe).paddingTop) || 0;
   probe.remove();
   const np = $("np"), wasHidden = np.hidden;
   np.hidden = false;
   const r = np.getBoundingClientRect();
   np.hidden = wasHidden;
   log(`screen: window ${innerWidth}×${innerHeight}, device ${screen.width}×${screen.height}, ` +
-    `visible ${Math.round(visualViewport?.height ?? 0)}, bottom inset ${inset}, panel ${Math.round(r.top)}–${Math.round(r.bottom)}, ` +
+    `visible ${Math.round(visualViewport?.height ?? 0)}, top inset ${top}, bottom inset ${inset}, panel ${Math.round(r.top)}–${Math.round(r.bottom)}, ` +
     `standalone ${navigator.standalone}`);
 }
 
