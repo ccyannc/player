@@ -52,11 +52,14 @@ export function pause() {
 // continue the loaded song; does nothing if no song is loaded yet
 export async function resume() {
   if (!current) return;
+  trace(`resume(): resumeAt ${resumeAt}, calling play()`);
   await audio.play();
+  trace("resume(): play() resolved");
   // after reopening: ios only accepts the jump once playback has started
   if (resumeAt !== null) {
     const at = resumeAt;
     resumeAt = null;
+    trace(`resume(): jumping to ${at}`);
     seekTo(at);
   }
 }
@@ -218,4 +221,20 @@ export function setupPlayer() {
     if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePlace(); }
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) savePlace(); });
+}
+
+// temporary: trace every audio event into the logs, to diagnose resume after reopening
+let trace = () => {};
+export function traceAudio(fn) {
+  trace = fn;
+  const state = () => `t=${audio.currentTime.toFixed(2)} paused=${audio.paused} seeking=${audio.seeking} ` +
+    `ready=${audio.readyState} net=${audio.networkState} resumeAt=${resumeAt} target=${seekTarget}`;
+  for (const ev of ["loadstart", "loadedmetadata", "loadeddata", "canplay", "canplaythrough", "play", "playing",
+    "pause", "waiting", "stalled", "suspend", "seeking", "seeked", "ended", "error", "emptied", "abort"]) {
+    audio.addEventListener(ev, () => trace(`audio ${ev}: ${state()}${ev === "error" ? ` code ${audio.error?.code}` : ""}`));
+  }
+  // a few position samples after each play, to see whether time actually moves
+  audio.addEventListener("play", () => {
+    for (const ms of [500, 1500, 3000]) setTimeout(() => trace(`+${ms}ms: ${state()}`), ms);
+  });
 }
