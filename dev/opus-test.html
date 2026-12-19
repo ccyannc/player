@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>opus test</title>
+<style>
+  body { font: 14px ui-monospace, Menlo, monospace; margin: 16px; background: #111; color: #ddd; }
+  button { font: 15px -apple-system, system-ui, sans-serif; padding: 10px 16px; border: 0; border-radius: 8px; background: #2c5e8e; color: #fff; margin: 4px 0; }
+  table { border-collapse: collapse; margin: 10px 0; width: 100%; }
+  td, th { border-bottom: 1px solid #2a2a2a; padding: 6px 4px; text-align: left; vertical-align: top; }
+  .ok { color: #7d7; } .bad { color: #f77; } .dim { color: #888; }
+  #log { white-space: pre-wrap; color: #bbb; font-size: 12px; }
+  label { display: block; margin: 4px 0; }
+</style>
+</head>
+<body>
+<h3>Opus on this iPhone</h3>
+<p class="dim">Generated tones only. Part 1 checks each file type; part 2 checks playback with the phone locked.</p>
+
+<h4>1 · Checks</h4>
+<button id="run">Run checks</button>
+<table id="results"><tr><th>file</th><th>result</th></tr></table>
+
+<h4>2 · Locked playback and auto-next</h4>
+<p class="dim">Pick a type, tap Start, lock the phone straight away. You should hear tone A for 25 s, then tone B
+(slightly lower) for 25 s. After about a minute, unlock and read the log. Also look at the lock screen while it plays.</p>
+<div id="choices"></div>
+<button id="start">Start</button>
+<div id="log"></div>
+
+<script type="module">
+import { readTags, checkPlays } from "../import.js";
+
+const TYPES = [
+  { key: "aac",  file: "aac.m4a",  mime: "audio/mp4",   label: "AAC in .m4a (what we use now, control)" },
+  { key: "opus-m4a", file: "opus.m4a", mime: "audio/mp4", label: "Opus in .m4a" },
+  { key: "opus-caf", file: "opus.caf", mime: "audio/x-caf", label: "Opus in .caf (Apple's container)" },
+  { key: "opus-webm", file: "opus.webm", mime: "audio/webm", label: "Opus in .webm" },
+  { key: "opus-ogg", file: "opus.ogg", mime: "audio/ogg", label: "Opus in .ogg" },
+];
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const once = (el, ev, ms) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error(`no ${ev} within ${ms / 1000}s`)), ms);
+  el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true });
+  el.addEventListener("error", () => { clearTimeout(t); rej(new Error(`media error ${el.error?.code}`)); }, { once: true });
+});
+const blobOf = async (name, mime) => new Blob([await (await fetch(`opus/${name}`)).arrayBuffer()], { type: mime });
+
+async function check(t) {
+  const out = [];
+  const say = (ok, text) => out.push(`<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ${text}</span>`);
+  const a = document.createElement("audio");
+  try {
+    out.push(`<span class="dim">canPlayType: "${a.canPlayType(t.mime)}" / with codecs=opus: "${a.canPlayType(`${t.mime}; codecs="opus"`)}"</span>`);
+    const blob = await blobOf(`a-${t.file}`, t.mime);
+    a.src = URL.createObjectURL(blob);
+    a.preload = "auto";
+    await once(a, "loadedmetadata", 8000);
+    say(Math.abs(a.duration - 25) < 0.5, `loads from storage, length ${a.duration.toFixed(2)} s`);
+    a.currentTime = 20;
+    await once(a, "seeked", 5000);
+    say(Math.abs(a.currentTime - 20) < 0.5, `seeks to ${a.currentTime.toFixed(2)} s`);
+    a.currentTime = 2;
+    await once(a, "seeked", 5000);
+    await a.play();
+    const from = a.currentTime;
+    await sleep(1500);
+    const moved = a.currentTime - from;
+    say(moved > 1, `plays: time moved ${moved.toFixed(2)} s in 1.5 s`);
+    a.pause();
+    if (t.file.endsWith(".m4a")) {
+      const file = new File([blob], `a-${t.file}`, { type: t.mime });
+      const tags = await readTags(file);
+      say(tags.title && tags.artist && tags.id && tags.cover, `tags: ${tags.title} · ${tags.artist} · id ${tags.id} · cover ${tags.cover ? tags.cover.type : "none"}`);
+      const secs = await checkPlays(file);
+      say(Math.abs(secs - 25) < 0.5, `import check (checkPlays): ${secs.toFixed(2)} s`);
+    }
+    t.works = true;
+  } catch (err) {
+    say(false, err.message);
+  } finally {
+    a.pause();
+    if (a.src) URL.revokeObjectURL(a.src);
+  }
+  return out.join("<br>");
+}
+
+$("run").onclick = async () => {
+  $("run").disabled = true;
+  for (const t of TYPES) {
+    const row = $("results").insertRow();
+    row.insertCell().textContent = t.label;
+    const cell = row.insertCell();
+    cell.textContent = "…";
+    cell.innerHTML = await check(t);
+  }
+  $("run").disabled = false;
+  drawChoices();
+};
+
+function drawChoices() {
+  $("choices").innerHTML = TYPES.map((t, i) =>
+    `<label><input type="radio" name="type" value="${i}" ${i === 1 ? "checked" : ""}> ${t.label}</label>`).join("");
+}
+drawChoices();
+if (location.search.includes("auto")) $("run").click();   // for running the checks on a computer
+
+// part 2: like the app: one <audio>, audioSession playback, lock-screen info and ±10, ended → next
+const log = text => { $("log").textContent = `${new Date().toLocaleTimeString()}  ${text}\n` + $("log").textContent; };
+document.addEventListener("visibilitychange", () => log(`page ${document.visibilityState}`));
+
+$("start").onclick = async () => {
+  const t = TYPES[document.querySelector("input[name=type]:checked").value];
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+  const audio = new Audio();
+  const tracks = [];
+  for (const n of ["a", "b"]) tracks.push(URL.createObjectURL(await blobOf(`${n}-${t.file}`, t.mime)));
+  let i = 0;
+  const show = () => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: `Tone ${i ? "B" : "A"}`, artist: t.label });
+    navigator.mediaSession.setActionHandler("seekforward", () => { audio.currentTime += 10; log("+10 from lock screen"); });
+    navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime -= 10; log("−10 from lock screen"); });
+  };
+  audio.addEventListener("ended", async () => {
+    log(`tone ${i ? "B" : "A"} ended`);
+    if (i === 1) return log("done: both tones played");
+    i = 1;
+    audio.src = tracks[1];
+    show();
+    try { await audio.play(); log("tone B playing (auto-next worked)"); }
+    catch (err) { log(`tone B failed to start: ${err.name} ${err.message}`); }
+  });
+  audio.addEventListener("error", () => log(`media error ${audio.error?.code}`));
+  audio.src = tracks[0];
+  show();
+  try { await audio.play(); log(`tone A playing · ${t.label}`); }
+  catch (err) { log(`tone A failed to start: ${err.name} ${err.message}`); }
+};
+</script>
+</body>
+</html>
