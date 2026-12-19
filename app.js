@@ -1,7 +1,7 @@
 // app.js: the screen. only calls db.js, import.js and player.js; never touches storage or audio directly
 import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
-import { matches, normalize, searchWords } from "./search.js?v=20";
+import { matches, normalize, searchWords } from "./search.js?v=21";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
 } from "./player.js?v=16";

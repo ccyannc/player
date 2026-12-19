@@ -33,6 +33,9 @@ check("normalize: lowercases", normalize("HEART BEAT"), "heart beat");
 check("normalize: strips accents", normalize("Évidence Beyoncé"), "evidence beyonce");
 check("normalize: leaves japanese readable", normalize("夜に駆ける"), "夜に駆ける");
 check("normalize: missing text is empty", normalize(undefined), "");
+check("normalize: strips punctuation", normalize("I've Seen It"), "ive seen it");
+check("normalize: strips curly apostrophe", normalize("I’ve"), "ive");
+check("normalize: strips japanese punctuation", normalize("「夜に駆ける」、"), "夜に駆ける");
 
 // searchWords
 check("searchWords: splits on spaces, ignores extras", searchWords("  YOASOBI   heart "), ["yoasobi", "heart"]);
@@ -54,6 +57,10 @@ check("matches: unrelated text", matches(heartbeat, q("abc")), false);
 check("matches: empty search shows everything", matches(heartbeat, q("")), true);
 check("matches: accent typed, none in title", matches(row("Evidence", "X"), q("évidence")), true);
 check("matches: japanese", matches(kakeru, q("駆ける")), true);
+check("matches: no apostrophe typed", matches(row("I've Seen It", "X"), q("ive")), true);
+check("matches: apostrophe typed", matches(row("I've Seen It", "X"), q("i've")), true);
+check("matches: curly apostrophe typed", matches(row("I've Seen It", "X"), q("i’ve")), true);
+check("matches: slash dropped", matches(row("Back in Black", "AC/DC"), q("acdc")), true);
 
 // with the app's real styles: hidden rows must actually disappear (this caught the first bug)
 const html = await (await fetch("../index.html", { cache: "no-store" })).text();
