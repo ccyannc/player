@@ -65,8 +65,10 @@
   #empty { color: var(--dim); text-align: center; margin-top: 30vh; }
   ul { list-style: none; margin: 0; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
   body.has-np ul { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
-  li { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
-  li:active { background: var(--panel); }
+  li { position: relative; overflow: hidden; }
+  li .row { display: flex; align-items: center; gap: 12px; padding: 8px 16px;
+            background: var(--bg); touch-action: pan-y; }   /* pan-y: ios scrolls vertically, sideways drags come to the code */
+  li .row:active { background: var(--panel); }
   li img { width: 48px; height: 48px; border-radius: 6px; flex: none; background: var(--panel); object-fit: cover; }
   li .t { min-width: 0; flex: 1; border-bottom: 1px solid #26262b; padding-bottom: 8px; }
   li .title, li .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -139,6 +141,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>

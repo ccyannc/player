@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swipe tests</title>
+<style>
+  body { font: 14px ui-monospace, Menlo, monospace; margin: 20px; background: #111; color: #ddd; }
+  .pass { color: #7d7; } .fail { color: #f77; } .detail { color: #888; white-space: pre-wrap; }
+  #summary { font-size: 18px; margin-bottom: 12px; }
+  iframe { width: 402px; height: 420px; border: 1px solid #333; float: right; }
+</style>
+</head>
+<body>
+<iframe id="app"></iframe>
+<h3>swipe tests</h3>
+<div id="summary">running…</div>
+<div id="out"></div>
+<script type="module">
+// runs the real app in the frame with three made-up songs, and fakes a finger with pointer events.
+// note: this can't show how ios itself treats a real finger (scroll vs drag, whether a click follows a drag)
+import { saveSong } from "../db.js";
+
+const out = document.getElementById("out");
+let passed = 0, failed = 0;
+function report(ok, name, detail = "") {
+  ok ? passed++ : failed++;
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="${ok ? "pass" : "fail"}">${ok ? "✅" : "❌"} ${name}</span> <span class="detail">${detail}</span>`;
+  out.append(line);
+}
+const check = (name, got, want) => report(got === want, name, got === want ? "" : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// a fresh library with three songs (their audio is fake, so "playing" shows in the bar, then fails quietly in the logs)
+async function seed() {
+  await new Promise((res, rej) => { const r = indexedDB.deleteDatabase("player"); r.onsuccess = res; r.onerror = rej; r.onblocked = res; });
+  const c = document.createElement("canvas");
+  c.width = c.height = 8;
+  const cover = await new Promise(r => c.toBlob(r));
+  for (const [id, title] of [["t1", "Alpha"], ["t2", "Beta"], ["t3", "Gamma"]]) {
+    await saveSong({ id, title, artist: "Tester", duration: 60, cover }, new Blob(["x"], { type: "audio/mp4" }));
+  }
+}
+
+let doc, win;
+const rowOf = title => [...doc.querySelectorAll("#songs li")].find(li => li.querySelector(".title").textContent === title).querySelector(".row");
+const shift = row => row.style.transform;
+const playingTitle = () => doc.getElementById("np").hidden ? null : doc.getElementById("np-title").textContent;
+
+// one finger on row: down, then moves in 5 steps to (dx, dy). lift: also send the finger up
+function press(row, dx, dy, { lift = true } = {}) {
+  const r = row.getBoundingClientRect(), x = r.left + 150, y = r.top + 20;
+  const ev = (type, cx, cy) => row.dispatchEvent(new win.PointerEvent(type,
+    { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: "touch", clientX: cx, clientY: cy }));
+  ev("pointerdown", x, y);
+  for (let i = 1; i <= 5; i++) ev("pointermove", x + dx * i / 5, y + dy * i / 5);
+  if (lift) ev("pointerup", x + dx, y + dy);
+}
+
+async function run() {
+  await seed();
+  const frame = document.getElementById("app");
+  frame.src = "../index.html?test=" + Date.now();
+  await new Promise(r => frame.onload = r);
+  win = frame.contentWindow;
+  doc = frame.contentDocument;
+  for (let i = 0; i < 50 && doc.querySelectorAll("#songs li").length < 3; i++) await wait(100);
+  check("three songs shown", doc.querySelectorAll("#songs li").length, 3);
+
+  press(rowOf("Alpha"), 6, 50);
+  check("a scroll (mostly down) doesn't move the row", shift(rowOf("Alpha")), "");
+
+  press(rowOf("Alpha"), 80, 0, { lift: false });
+  check("a drag follows the finger", shift(rowOf("Alpha")), "translateX(80px)");
+  press(rowOf("Alpha"), -80, 0, { lift: false });
+  check("left works too", shift(rowOf("Alpha")), "translateX(-80px)");
+  rowOf("Alpha").dispatchEvent(new win.PointerEvent("pointerup", { bubbles: true, isPrimary: true, pointerId: 1 }));
+  await wait(350);
+  check("lifting springs it back", shift(rowOf("Alpha")), "");
+
+  press(rowOf("Alpha"), 80, 0);
+  rowOf("Alpha").click();   // what a mouse sends after a drag
+  await wait(300);
+  check("a drag doesn't play, even with the click a mouse sends", playingTitle(), null);
+
+  press(rowOf("Beta"), 5, 0);
+  check("a small wobble isn't a drag", shift(rowOf("Beta")), "");
+  rowOf("Beta").click();
+  await wait(300);
+  check("…and still counts as a tap: it plays", playingTitle(), "Beta");
+
+  press(rowOf("Gamma"), 0, 0);
+  rowOf("Gamma").click();
+  await wait(300);
+  check("a tap plays", playingTitle(), "Gamma");
+
+  document.getElementById("summary").innerHTML = `<span class="${failed ? "fail" : "pass"}">${passed} passed, ${failed} failed</span>`;
+}
+run().catch(err => {
+  report(false, "test crashed", err.stack || err);
+  document.getElementById("summary").innerHTML = `<span class="fail">crashed</span>`;
+});
+</script>
+</body>
+</html>

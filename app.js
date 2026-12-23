@@ -2,6 +2,7 @@
 import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import { matches, normalize, searchWords } from "./search.js?v=21";
+import { addSwipe } from "./swipe.js?v=24";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
 } from "./player.js?v=17";
@@ -54,6 +55,8 @@ async function renderLibrary() {
     li.dataset.id = song.id;
     li.dataset.text = normalize(`${song.title} ${song.artist}`);   // what search looks through
     li.classList.toggle("playing", song.id === playingId);
+    const row = document.createElement("div");
+    row.className = "row";
     const img = document.createElement("img");
     img.src = url;
     img.loading = "lazy";
@@ -66,8 +69,10 @@ async function renderLibrary() {
     sub.className = "sub";
     sub.textContent = [song.artist, fmt(song.duration)].filter(Boolean).join(" · ");
     t.append(title, sub);
-    li.append(img, t);
+    row.append(img, t);
+    li.append(row);
     li.onclick = () => play(song.id, visibleIds()).catch(showError);   // continue through what's shown
+    addSwipe(li);
     ul.append(li);
   }
   applySearch();   // keep the current search applied, e.g. after re-sorting
