@@ -274,6 +274,17 @@ function logSongChange({ song, loads }) {
   log(`playing: ${song.title} — ${song.artist}`);
 }
 
+// offline: register sw.js, then store every file this launch already loaded,
+// so the app can be reopened offline even after its very first launch
+async function setupOffline() {
+  if (!("serviceWorker" in navigator)) return;
+  await navigator.serviceWorker.register("./sw.js");
+  const urls = [new URL("./", location.href).href, ...performance.getEntriesByType("resource").map(r => r.name)]
+    .filter(u => u.startsWith(location.origin + "/"));
+  const cache = await caches.open("player-files");
+  await Promise.all(urls.map(async u => { if (!(await cache.match(u))) await cache.add(u); }));
+}
+
 async function start() {
   logEntries = await getState("log", []);
   setupLogs();
@@ -302,6 +313,7 @@ async function start() {
 
   setInterval(tickProgress, 250);
   document.addEventListener("visibilitychange", tickProgress);
+  setupOffline().catch(err => log(`offline setup failed: ${err.message}`, "error"));   // a real problem: dot
 }
 
 start().catch(showError);
