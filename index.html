@@ -66,11 +66,15 @@
   ul { list-style: none; margin: 0; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
   body.has-np ul { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
   li { position: relative; overflow: hidden; }
-  li .row { display: flex; align-items: center; gap: 12px; padding: 8px 16px;
+  li .row { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 16px;
             background: var(--bg); touch-action: pan-y; }   /* pan-y: ios scrolls vertically, sideways drags come to the code */
+  /* separator on the row's bottom edge, so a held row's highlight ends exactly on it.
+     starts under the text (16 + 48 cover + 12 gap = 76), like ios lists */
+  li .row::after { content: ""; position: absolute; left: 76px; right: 0; bottom: 0;
+                   height: 1px; background: #26262b; }
   li .row:active { background: var(--panel); }
   li img { width: 48px; height: 48px; border-radius: 6px; flex: none; background: var(--panel); object-fit: cover; }
-  li .t { min-width: 0; flex: 1; border-bottom: 1px solid #26262b; padding-bottom: 8px; }
+  li .t { min-width: 0; flex: 1; }
   li .title, li .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   li .sub { color: var(--dim); font-size: 14px; margin-top: 2px; }
   li.playing .title { color: var(--accent); }
@@ -141,6 +145,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

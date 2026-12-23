@@ -72,9 +72,9 @@ async function run() {
   check("a scroll (mostly down) doesn't move the row", shift(rowOf("Alpha")), "");
 
   press(rowOf("Alpha"), 80, 0, { lift: false });
-  check("a drag follows the finger", shift(rowOf("Alpha")), "translateX(80px)");
+  check("a drag follows the finger, at 90%", shift(rowOf("Alpha")), "translateX(72px)");
   press(rowOf("Alpha"), -80, 0, { lift: false });
-  check("left works too", shift(rowOf("Alpha")), "translateX(-80px)");
+  check("left works too", shift(rowOf("Alpha")), "translateX(-72px)");
   rowOf("Alpha").dispatchEvent(new win.PointerEvent("pointerup", { bubbles: true, isPrimary: true, pointerId: 1 }));
   await wait(350);
   check("lifting springs it back", shift(rowOf("Alpha")), "");

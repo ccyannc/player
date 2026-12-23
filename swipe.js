@@ -1,6 +1,8 @@
 // swipe.js: drag a song row sideways. for now it only follows the finger and springs back;
 // buttons under the row come next
 
+const FOLLOW = 0.9;   // the row moves 90% of the finger's distance: 1:1 felt too fast
+
 // make li's .row draggable sideways. vertical drags stay normal scrolling
 export function addSwipe(li) {
   const row = li.querySelector(".row");
@@ -29,7 +31,7 @@ export function addSwipe(li) {
       if (Math.abs(my) >= Math.abs(mx)) { tracking = false; return; }  // a scroll, not a swipe
       dragging = true;
     }
-    setX(mx, false);                   // follows the finger, both directions
+    setX(mx * FOLLOW, false);          // follows the finger, both directions
   });
 
   const end = () => {

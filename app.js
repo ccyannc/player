@@ -2,7 +2,7 @@
 import { getAllSongs, getState, requestPersistence, setState } from "./db.js";
 import { importFiles } from "./import.js";
 import { matches, normalize, searchWords } from "./search.js?v=21";
-import { addSwipe } from "./swipe.js?v=24";
+import { addSwipe } from "./swipe.js?v=25";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
 } from "./player.js?v=17";
@@ -282,12 +282,14 @@ function logSongChange({ song, loads }) {
 // offline: register sw.js, then store every file this launch already loaded,
 // so the app can be reopened offline even after its very first launch
 async function setupOffline() {
-  if (!("serviceWorker" in navigator)) return;
+  if (!("serviceWorker" in navigator)) throw new Error("not available in this browser");
   await navigator.serviceWorker.register("./sw.js");
   const urls = [new URL("./", location.href).href, ...performance.getEntriesByType("resource").map(r => r.name)]
     .filter(u => u.startsWith(location.origin + "/"));
   const cache = await caches.open("player-files");
-  await Promise.all(urls.map(async u => { if (!(await cache.match(u))) await cache.add(u); }));
+  let added = 0;
+  await Promise.all(urls.map(async u => { if (!(await cache.match(u))) { await cache.add(u); added++; } }));
+  log(added ? `offline: ready (saved ${added} files)` : "offline: ready");   // info, no dot
 }
 
 async function start() {
