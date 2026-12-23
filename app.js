@@ -4,7 +4,7 @@ import { importFiles } from "./import.js";
 import { matches, normalize, searchWords } from "./search.js?v=21";
 import {
   getPosition, next, onChange, play, previous, seekBy, seekTo, setupPlayer, toggle,
-} from "./player.js?v=16";
+} from "./player.js?v=17";
 
 const $ = id => document.getElementById(id);
 const fmt = s => {

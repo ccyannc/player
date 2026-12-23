@@ -156,7 +156,8 @@ export function setupPlayer() {
   // tells ios this is a music player: auto-next keeps working with the screen locked (phase 0)
   if (navigator.audioSession) navigator.audioSession.type = "playback";
 
-  // lock screen / carplay buttons. only ±10, no track buttons: those would replace the skip buttons
+  // lock screen shows ±10 (the seek handlers). the track handlers are set too: ios keeps ±10
+  // on the lock screen, and the car's ⏭/⏮ and airpods double/triple press use these
   const ms = navigator.mediaSession;
   if (ms) {
     const handlers = {
@@ -165,6 +166,8 @@ export function setupPlayer() {
       seekbackward: () => seekBy(-SKIP),   // ignore the offset ios sends; always 10
       seekforward: () => seekBy(SKIP),
       seekto: d => seekTo(d.seekTime),     // dragging the lock-screen scrubber
+      nexttrack: () => next(),
+      previoustrack: () => previous(),     // more than 3 s in restarts the song, like the app's ⏮
     };
     for (const [action, fn] of Object.entries(handlers)) {
       try { ms.setActionHandler(action, fn); } catch { /* not supported in this browser */ }
